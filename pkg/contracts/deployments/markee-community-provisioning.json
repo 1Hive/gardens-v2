@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-16",
+  "chainId": 8453,
+  "contract": "PlatformCommunityRouter",
+  "provisioningVersion": 3,
+  "initializerVersion": 2,
+  "owner": "0x00BcC26E792E393217bA895f5e85AE628FC994E9",
+  "proxyOwner": "0x99EBeF5E196a9e8e39d92B18663C9236661607b1",
+  "proxy": "0xa9d9b3a9CE7edA7000A4baD8Af0863F716eA9d30",
+  "previousImplementation": "0xA5ac50DD53D90fd889Ff53bb0359CF448858de47",
+  "implementation": "0x9097C4604A37346674Da94DD9ec22B6Fe67b893F",
+  "compiler": "0.8.30+commit.73712a01",
+  "evmVersion": "cancun",
+  "optimizerRuns": 0,
+  "runtimeBytes": 21102,
+  "profile": "markee_upgrade",
+  "newPlatformsEnabled": false,
+  "communityRevenueSwept": false,
+  "receiversUpgraded": false,
+  "validation": {
+    "testsPassed": 204,
+    "forkTests": 6,
+    "fuzzRuns": 256,
+    "v1AndV2StorageLayoutHashesVerified": true,
+    "runtimeBytecodeMatched": true,
+    "sourcifyStatus": "match",
+    "rpcStateChecks": [
+      "https://mainnet.base.org",
+      "https://base-rpc.publicnode.com"
+    ],
+    "receiptRpc": "https://mainnet.base.org",
+    "secondaryReceiptLimitation": "PublicNode returned an archive-access restriction; latest-state and runtime checks succeeded"
+  },
+  "transactions": [
+    {
+      "hash": "0x8948a7193a948718c4ae7030a8a6f65f515629999a0d0d0932d5d9aa7edd82d4",
+      "type": "CREATE",
+      "nonce": 685,
+      "block": 52698036,
+      "status": "success",
+      "gasUsed": 4642718,
+      "effectiveGasPriceWei": "5339674",
+      "l1FeeWei": "76990552341"
+    },
+    {
+      "hash": "0x6c2b70435a137f35e317e383a1a015437c5f296f5f4a7ad48f91416e1a183aa5",
+      "type": "CALL",
+      "function": "upgradeTo(address)",
+      "nonce": 686,
+      "block": 52698037,
+      "status": "success",
+      "gasUsed": 50429,
+      "effectiveGasPriceWei": "5339674",
+      "l1FeeWei": "691757138"
+    }
+  ],
+  "totalFeesWei": "25137557323557"
+}

@@ -96,6 +96,13 @@ contract PlatformRevenueRouter is GardensMarkeeRouter {
         nonReentrant
         returns (bytes32 key, address vault)
     {
+        return _registerPlatformCommunity(platform, chain, community);
+    }
+
+    function _registerPlatformCommunity(bytes32 platform, uint256 chain, bytes32 community)
+        internal
+        returns (bytes32 key, address vault)
+    {
         if (
             platform == PlatformIdentity.GARDENS || platform == bytes32(0) || community == bytes32(0) || chain == 0
                 || msg.sender != platformRegistrars[platform] || platformVaultImplementation == address(0)

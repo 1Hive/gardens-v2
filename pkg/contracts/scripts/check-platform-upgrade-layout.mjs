@@ -7,6 +7,13 @@ import { fileURLToPath } from "node:url";
 // mapping/struct layouts. AST identifiers and compiler-generated IDs are omitted.
 const baselines = [
   [
+    "PlatformRevenueRouter",
+    "PlatformCommunityRouter",
+    26,
+    247,
+    "c5102e721d509dc568dd0825389851b2b62ab97701d576afafa4cfb499d26a9d",
+  ],
+  [
     "GardensMarkeeRouter",
     "PlatformRevenueRouter",
     18,

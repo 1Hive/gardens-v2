@@ -1,6 +1,15 @@
 # In-place Markee platform routing pilot
 
-## Live deployment — 2026-10-16
+## Latest follow-up
+
+The Base router was subsequently upgraded to `PlatformCommunityRouter` V3 at
+`0x9097C4604A37346674Da94DD9ec22B6Fe67b893F`, adding generic per-community
+vault-and-leaderboard setup. The Gnosis receiver and both adapters below remain
+unchanged. See [community provisioning](markee-community-provisioning.md) for
+the current router deployment and onboarding API. The following section records
+the original V2 rollout, not the latest Base implementation.
+
+## V2 deployment — 2026-10-16
 
 The existing Base router and Gnosis Squid/LI.FI receiver were upgraded in place.
 Only these two chain-level proxies were upgraded; receivers on other chains were

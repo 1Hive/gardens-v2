@@ -147,7 +147,16 @@ contract GardensMarkeeRouter is ProxyOwnableUpgrader, ReentrancyGuardUpgradeable
         address registryCommunity,
         string calldata leaderboardName,
         string calldata platformId
-    ) external onlyKeeper nonReentrant returns (address vault, address leaderboard, address seedMarkee) {
+    ) public virtual onlyKeeper nonReentrant returns (address vault, address leaderboard, address seedMarkee) {
+        return _createCommunityLeaderboard(communityChainId, registryCommunity, leaderboardName, platformId);
+    }
+
+    function _createCommunityLeaderboard(
+        uint256 communityChainId,
+        address registryCommunity,
+        string memory leaderboardName,
+        string memory platformId
+    ) internal returns (address vault, address leaderboard, address seedMarkee) {
         if (registryCommunity == address(0)) {
             revert ZeroAddress();
         }
@@ -181,11 +190,7 @@ contract GardensMarkeeRouter is ProxyOwnableUpgrader, ReentrancyGuardUpgradeable
         );
     }
 
-    function communityIntegration(bytes32 communityKey)
-        external
-        view
-        returns (CommunityIntegration memory integration)
-    {
+    function communityIntegration(bytes32 communityKey) public view returns (CommunityIntegration memory integration) {
         return _communityIntegrations[communityKey];
     }
 
