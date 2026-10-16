@@ -1,0 +1,211 @@
+{
+  "date": "2026-10-16",
+  "owner": "0x00BcC26E792E393217bA895f5e85AE628FC994E9",
+  "compiler": "0.8.30+commit.73712a01",
+  "evmVersion": "cancun",
+  "optimizerRuns": 0,
+  "profile": "markee_upgrade",
+  "communityRevenueSwept": false,
+  "pilot": {
+    "communityChainId": 100,
+    "registryCommunity": "0xE2396fe2169ca026962971d3B2E373Ba925B6257",
+    "leaderboard": "0x5B9eF23a155Fd97d29fa463af824cFA53C4FAA11",
+    "vault": "0xb7Ea02d34772F9Eeb0A6e270b0D9eB6804b70eDC",
+    "legacyKey": "0xa969f929c1bda427222571f0f023e1010f92609bb24d3a7ab53cd46126d57781",
+    "platformKey": "0x2e1022f7311161996413e6d1e6f16543dc70f53615ee9efeff454dade12202e3"
+  },
+  "validation": {
+    "testsPassed": 185,
+    "forkTests": 3,
+    "fuzzRuns": 256,
+    "storageLayoutHashesVerified": true,
+    "runtimeBytecodeMatched": true,
+    "allNewContractsSourcifyVerified": true,
+    "liveSweepPerformed": false
+  },
+  "chains": [
+    {
+      "chainId": 100,
+      "proxy": "0xd6DD4D4364D2bbB8C95086E52C877fb41ec3b7aE",
+      "previousImplementation": "0x66F536A248e044091c8C7FDE7c133Bf9ED7AB4e1",
+      "rpcChecks": [
+        "https://rpc.gnosischain.com",
+        "https://gnosis-rpc.publicnode.com"
+      ],
+      "contracts": [
+        {
+          "name": "GardensPlatformAdapter",
+          "address": "0xb7807c0f506290649ccba2ecd411a6552fcf4dd9",
+          "sourcifyStatus": "match"
+        },
+        {
+          "name": "ERC1967Proxy",
+          "address": "0x996ebf28f24190b829e5761790a2f53b8a1ce725",
+          "sourcifyStatus": "match"
+        },
+        {
+          "name": "PlatformRevenueReceiver",
+          "address": "0xe70df19dab3cdf40a076a3555541c7b86a25dbb3",
+          "sourcifyStatus": "match"
+        }
+      ],
+      "transactions": [
+        {
+          "hash": "0x87b154ad9cefcf5606970bb3505a02ca9b879127ec8c065307c3ac2f12267c99",
+          "type": "CREATE",
+          "contract": "GardensPlatformAdapter",
+          "function": null,
+          "to": null,
+          "block": 48792289,
+          "status": "success",
+          "gasUsed": 1218455,
+          "effectiveGasPriceWei": "12",
+          "l1FeeWei": "0"
+        },
+        {
+          "hash": "0x1d331548f5561a67b8d420c67febf35ac929d0b3c2183802dd44c2aee05aea1c",
+          "type": "CREATE",
+          "contract": "ERC1967Proxy",
+          "function": null,
+          "to": null,
+          "block": 48792290,
+          "status": "success",
+          "gasUsed": 222487,
+          "effectiveGasPriceWei": "12",
+          "l1FeeWei": "0"
+        },
+        {
+          "hash": "0x374d5631189bc0b78fb05a88cff14d23b479751027f69ae18bf034dedf293da2",
+          "type": "CREATE",
+          "contract": "PlatformRevenueReceiver",
+          "function": null,
+          "to": null,
+          "block": 48792291,
+          "status": "success",
+          "gasUsed": 3204649,
+          "effectiveGasPriceWei": "12",
+          "l1FeeWei": "0"
+        },
+        {
+          "hash": "0x7ae43018cd6936b4601e3489fbb613702093abe49823da0f601f5b95f2801774",
+          "type": "CALL",
+          "contract": null,
+          "function": "upgradeToAndCall(address,bytes)",
+          "to": "0xd6dd4d4364d2bbb8c95086e52c877fb41ec3b7ae",
+          "block": 48792292,
+          "status": "success",
+          "gasUsed": 145797,
+          "effectiveGasPriceWei": "12",
+          "l1FeeWei": "0"
+        }
+      ],
+      "totalFeeWei": "57496656"
+    },
+    {
+      "chainId": 8453,
+      "proxy": "0xa9d9b3a9CE7edA7000A4baD8Af0863F716eA9d30",
+      "previousImplementation": "0xd80B3130E4Ad844d891Ca5D2333c6d91F4202ae7",
+      "rpcChecks": [
+        "https://mainnet.base.org",
+        "https://base-rpc.publicnode.com"
+      ],
+      "contracts": [
+        {
+          "name": "GardensPlatformAdapter",
+          "address": "0x8c62107bf2ce1206e01566e734da519764662158",
+          "sourcifyStatus": "match"
+        },
+        {
+          "name": "ERC1967Proxy",
+          "address": "0x21d463f373d46734a2a921c99abe540238ea5952",
+          "sourcifyStatus": "match"
+        },
+        {
+          "name": "PlatformRevenueVault",
+          "address": "0x265acdaa90aaebd48a1eb52cbd7b97f6e7a11c82",
+          "sourcifyStatus": "match"
+        },
+        {
+          "name": "PlatformRevenueRouter",
+          "address": "0xa5ac50dd53d90fd889ff53bb0359cf448858de47",
+          "sourcifyStatus": "match"
+        }
+      ],
+      "transactions": [
+        {
+          "hash": "0x8a47480ac8f1a71a701e3eef679c512930208ce2fcdfb7c5060613b1f8273a67",
+          "type": "CREATE",
+          "contract": "GardensPlatformAdapter",
+          "function": null,
+          "to": null,
+          "block": 52697553,
+          "status": "success",
+          "gasUsed": 1218455,
+          "effectiveGasPriceWei": "5706473",
+          "l1FeeWei": "33575916363"
+        },
+        {
+          "hash": "0x1cc6b5270e4342d49b2b7812207c2ac90f6bc4a73b9609343d096507c9c6e091",
+          "type": "CREATE",
+          "contract": "ERC1967Proxy",
+          "function": null,
+          "to": null,
+          "block": 52697554,
+          "status": "success",
+          "gasUsed": 222475,
+          "effectiveGasPriceWei": "5706473",
+          "l1FeeWei": "10806187453"
+        },
+        {
+          "hash": "0x1d73a7c1c32d6d418e24353c8c5a2061a62106f17d7566a84220e9a160b46494",
+          "type": "CREATE",
+          "contract": "PlatformRevenueVault",
+          "function": null,
+          "to": null,
+          "block": 52697555,
+          "status": "success",
+          "gasUsed": 467604,
+          "effectiveGasPriceWei": "5706473",
+          "l1FeeWei": "11297440174"
+        },
+        {
+          "hash": "0xbd5492c7796cb3ffd430ba9c5d31c2560e7008dec7ba7c1feac5b10657a0f39f",
+          "type": "CREATE",
+          "contract": "PlatformRevenueRouter",
+          "function": null,
+          "to": null,
+          "block": 52697556,
+          "status": "success",
+          "gasUsed": 3581234,
+          "effectiveGasPriceWei": "5706473",
+          "l1FeeWei": "95125795104"
+        },
+        {
+          "hash": "0xb825772e01714ff26877a34148dcdcb0448f13e6b3f0a51e53fd07328f8faf2e",
+          "type": "CALL",
+          "contract": null,
+          "function": "upgradeToAndCall(address,bytes)",
+          "to": "0xa9d9b3a9ce7eda7000a4bad8af0863f716ea9d30",
+          "block": 52697557,
+          "status": "success",
+          "gasUsed": 121290,
+          "effectiveGasPriceWei": "5730016",
+          "l1FeeWei": "1600190782"
+        },
+        {
+          "hash": "0x56c576adf7e4fce97b19a0a97a2e1f3fe4d9b110b4fd783342b9795ad7109e06",
+          "type": "CALL",
+          "contract": null,
+          "function": "adoptGardensCommunity(bytes32)",
+          "to": "0xa9d9b3a9ce7eda7000a4bad8af0863f716ea9d30",
+          "block": 52697558,
+          "status": "success",
+          "gasUsed": 138062,
+          "effectiveGasPriceWei": "5760271",
+          "l1FeeWei": "1554232255"
+        }
+      ],
+      "totalFeeWei": "32971440805837"
+    }
+  ]
+}

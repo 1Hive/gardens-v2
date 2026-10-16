@@ -43,10 +43,8 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
         if (amount == 0) revert ZeroValue();
         payoutId = _reservePayoutId(payoutId, communityKey, registryCommunity, token, amount);
 
-        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
-
-        address safe = _resolveCouncilSafe(registryCommunity);
-        bool delivered = safe != address(0) && _tryTokenTransfer(token, safe, amount);
+        _pullTokens(token, amount);
+        (bool delivered, address safe) = _deliverToken(registryCommunity, payoutId, token, amount);
 
         if (delivered) {
             emit TokenRevenueReceived(payoutId, communityKey, safe, token, amount);
@@ -85,10 +83,8 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
             )
         );
         processedPayoutIds[payoutId] = true;
-        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
-
-        address safe = _resolveCouncilSafe(registryCommunity);
-        bool delivered = safe != address(0) && _tryTokenTransfer(token, safe, amount);
+        _pullTokens(token, amount);
+        (bool delivered, address safe) = _deliverToken(registryCommunity, payoutId, token, amount);
         if (delivered) {
             emit TokenPayoutDelivered(payoutId, communityKey, safe, token, amount);
         } else {
@@ -127,11 +123,7 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
         if (registryCommunity == address(0)) revert ZeroAddress();
         payoutId = _reservePayoutId(payoutId, communityKey, registryCommunity, address(0), msg.value);
 
-        address safe = _resolveCouncilSafe(registryCommunity);
-        bool delivered = false;
-        if (safe != address(0)) {
-            (delivered,) = payable(safe).call{value: msg.value}("");
-        }
+        (bool delivered, address safe) = _deliverNative(registryCommunity, payoutId, msg.value);
 
         if (delivered) {
             emit PayoutDelivered(payoutId, communityKey, safe, msg.value);
@@ -149,13 +141,11 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
         if (payout.registryCommunity == address(0)) revert PayoutNotFound();
         if (payout.resolved) revert PayoutAlreadyResolved();
 
-        address safe = _resolveCouncilSafe(payout.registryCommunity);
-        if (safe == address(0)) revert TransferFailed();
         payout.resolved = true;
         // The recipient is not caller-controlled: it is resolved from the
         // payout's registered RegistryCommunity at retry time.
         // slither-disable-next-line arbitrary-send-eth
-        (bool success,) = payable(safe).call{value: payout.amount}("");
+        (bool success, address safe) = _deliverNative(payout.registryCommunity, payoutId, payout.amount);
         if (!success) revert TransferFailed();
 
         emit PayoutRetried(payoutId, safe, payout.amount);
@@ -181,10 +171,9 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
         if (payout.registryCommunity == address(0)) revert PayoutNotFound();
         if (payout.resolved) revert PayoutAlreadyResolved();
 
-        address safe = _resolveCouncilSafe(payout.registryCommunity);
-        if (safe == address(0)) revert TransferFailed();
         payout.resolved = true;
-        if (!_tryTokenTransfer(payout.token, safe, payout.amount)) revert TransferFailed();
+        (bool success, address safe) = _deliverToken(payout.registryCommunity, payoutId, payout.token, payout.amount);
+        if (!success) revert TransferFailed();
 
         emit TokenPayoutRetried(payoutId, safe, payout.token, payout.amount);
     }
@@ -200,6 +189,30 @@ contract SquidGardensRevenueReceiver is ProxyOwnableUpgrader, ReentrancyGuardUpg
         if (!_tryTokenTransfer(payout.token, to, payout.amount)) revert TransferFailed();
 
         emit TokenPayoutRecovered(payoutId, to, payout.token, payout.amount);
+    }
+
+    function _pullTokens(address token, uint256 amount) internal {
+        uint256 beforeBalance = IERC20(token).balanceOf(address(this));
+        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
+        if (IERC20(token).balanceOf(address(this)) != beforeBalance + amount) revert TransferFailed();
+    }
+
+    function _deliverNative(address community, bytes32, uint256 amount)
+        internal
+        virtual
+        returns (bool delivered, address safe)
+    {
+        safe = _resolveCouncilSafe(community);
+        if (safe != address(0)) (delivered,) = payable(safe).call{value: amount}("");
+    }
+
+    function _deliverToken(address community, bytes32, address token, uint256 amount)
+        internal
+        virtual
+        returns (bool delivered, address safe)
+    {
+        safe = _resolveCouncilSafe(community);
+        delivered = safe != address(0) && _tryTokenTransfer(token, safe, amount);
     }
 
     function _tryTokenTransfer(address token, address to, uint256 amount) internal returns (bool) {

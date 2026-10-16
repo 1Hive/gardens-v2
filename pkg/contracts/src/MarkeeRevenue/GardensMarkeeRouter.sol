@@ -203,8 +203,9 @@ contract GardensMarkeeRouter is ProxyOwnableUpgrader, ReentrancyGuardUpgradeable
     /// communities are handed to that destination's bridge adapter. `quoteData` and
     /// `minAmountOut` are ignored for local payouts.
     function sweep(bytes32 communityKey, bytes calldata quoteData, uint256 minAmountOut, uint256 gasCost)
-        external
+        public
         payable
+        virtual
         onlyKeeper
         nonReentrant
     {

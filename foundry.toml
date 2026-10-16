@@ -147,6 +147,15 @@ cache_path = 'pkg/contracts/cache'
 # fs_permissions = [{ access = "read", path = "./out"}]
 [fuzz]
 runs = 256
+
+# Isolated, reproducible build for the existing Markee UUPS proxy upgrades.
+# Cancun matches the pilot chains and the deployed contracts used in fork tests.
+[profile.markee_upgrade]
+src = 'pkg/contracts/src/MarkeeRevenue'
+test = 'pkg/contracts/test/MarkeeRevenue'
+script = 'pkg/contracts/script/MarkeeRevenue'
+solc = '0.8.30'
+evm_version = 'cancun'
 # max_test_rejects = 65536
 # seed = '0x3e8'
 
