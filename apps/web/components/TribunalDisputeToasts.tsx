@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 import { Address, isAddress } from "viem";
 import { gnosis } from "viem/chains";
@@ -74,6 +73,7 @@ function TribunalDisputeNotice({
   defaultRuling,
   timeoutSeconds,
   onDismiss,
+  onSnooze,
   onExpire,
 }: {
   dispute: ActiveDispute;
@@ -82,6 +82,7 @@ function TribunalDisputeNotice({
   defaultRuling: number;
   timeoutSeconds: number;
   onDismiss: () => void;
+  onSnooze: () => void;
   onExpire: () => void;
 }) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -128,19 +129,9 @@ function TribunalDisputeNotice({
 
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm">
-      <div className="flex items-center justify-between gap-3">
-        <strong className="text-xs font-semibold text-neutral-soft-content">
-          Ruling needed · {chainName}
-        </strong>
-        <button
-          type="button"
-          aria-label="Dismiss this dispute reminder"
-          className="-m-1 rounded p-1 text-neutral-soft-content hover:text-neutral-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
-          onClick={onDismiss}
-        >
-          <XMarkIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+      <strong className="text-xs font-semibold text-neutral-soft-content">
+        Ruling needed · {chainName}
+      </strong>
       <a
         className="line-clamp-2 break-words font-medium leading-snug text-neutral-content underline decoration-neutral-soft-content/50 underline-offset-2 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
         href={href}
@@ -156,6 +147,24 @@ function TribunalDisputeNotice({
           Default: <strong className={outcomeColor}>{outcome}</strong>
         </span>
       </div>
+      <div className="flex justify-end gap-2 border-t border-neutral-soft-content/20 pt-2 text-xs">
+        <button
+          type="button"
+          className="rounded px-2 py-1 text-neutral-soft-content hover:text-neutral-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
+          onClick={onSnooze}
+          title="Show again after the next page refresh"
+        >
+          Snooze
+        </button>
+        <button
+          type="button"
+          className="rounded px-2 py-1 font-semibold text-neutral-content hover:bg-neutral-soft-content/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
+          onClick={onDismiss}
+          title="Do not show this reminder again in this browser"
+        >
+          Dismiss
+        </button>
+      </div>
     </div>
   );
 }
@@ -164,6 +173,7 @@ export function TribunalDisputeToasts() {
   const { address, isConnected } = useAccount();
   const shown = useRef(new Map<string, number>());
   const dismissedThisSession = useRef(new Set<string>());
+  const snoozedUntilRefresh = useRef(new Set<string>());
 
   useEffect(() => {
     const shownToasts = shown.current;
@@ -219,7 +229,9 @@ export function TribunalDisputeToasts() {
                 const strategy = proposal.strategy.id;
                 if (!isAddress(strategy)) continue;
                 const key = dismissalKey(account, chain.id, dispute);
-                let dismissed = dismissedThisSession.current.has(key);
+                let dismissed =
+                  dismissedThisSession.current.has(key) ||
+                  snoozedUntilRefresh.current.has(key);
                 try {
                   dismissed ||= window.localStorage.getItem(key) === "true";
                 } catch {
@@ -289,6 +301,13 @@ export function TribunalDisputeToasts() {
                 }
                 if (onchainStatus !== 5 || !isOwner) continue;
 
+                if (
+                  dismissedThisSession.current.has(key) ||
+                  snoozedUntilRefresh.current.has(key)
+                ) {
+                  continue;
+                }
+
                 const deadline =
                   Number(dispute.createdAt) + timeoutSeconds + 1;
                 if (
@@ -317,6 +336,11 @@ export function TribunalDisputeToasts() {
                       } catch {
                         // Session dismissal still applies when storage is blocked.
                       }
+                      shownToasts.delete(toastId);
+                      toast.dismiss(toastId);
+                    }}
+                    onSnooze={() => {
+                      snoozedUntilRefresh.current.add(key);
                       shownToasts.delete(toastId);
                       toast.dismiss(toastId);
                     }}
