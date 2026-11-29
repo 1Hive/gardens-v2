@@ -58,7 +58,6 @@ const dismissalKey = (account: string, chainId: number, dispute: ActiveDispute) 
 
 function remainingTime(deadline: number, now: number) {
   const seconds = Math.max(0, deadline - now);
-  if (seconds === 0) return "Timeout reached";
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3_600);
   const minutes = Math.floor((seconds % 3_600) / 60);
@@ -74,6 +73,7 @@ function TribunalDisputeNotice({
   defaultRuling,
   timeoutSeconds,
   onDismiss,
+  onExpire,
 }: {
   dispute: ActiveDispute;
   chainId: number;
@@ -81,6 +81,7 @@ function TribunalDisputeNotice({
   defaultRuling: number;
   timeoutSeconds: number;
   onDismiss: () => void;
+  onExpire: () => void;
 }) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
@@ -93,12 +94,32 @@ function TribunalDisputeNotice({
 
   // rule() accepts a timeout only after this timestamp, not at the exact second.
   const deadline = Number(dispute.createdAt) + timeoutSeconds + 1;
+  useEffect(() => {
+    let timer: number | undefined;
+    const scheduleExpiry = () => {
+      const remainingMs = deadline * 1000 - Date.now();
+      if (remainingMs <= 0) {
+        onExpire();
+        return;
+      }
+      timer = window.setTimeout(
+        scheduleExpiry,
+        Math.min(remainingMs, 2_147_483_647),
+      );
+    };
+    scheduleExpiry();
+    return () => {
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [deadline, onExpire]);
   const outcome =
     defaultRuling === 1 ? "Approve — proposal returns to Active"
     : defaultRuling === 2 ? "Reject — proposal is Rejected"
     : "None — timeout resolution is unavailable";
   const proposal = dispute.proposal;
   const href = `/gardens/${chainId}/${proposal.strategy.registryCommunity.id}/${proposal.strategy.id}/proposal-${proposal.proposalNumber}`;
+
+  if (now >= deadline) return null;
 
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm">
@@ -251,6 +272,15 @@ export function TribunalDisputeToasts() {
                 }
                 if (onchainStatus !== 5 || !isOwner) continue;
 
+                const deadline =
+                  Number(dispute.createdAt) + timeoutSeconds + 1;
+                if (
+                  !Number.isFinite(deadline) ||
+                  deadline <= Date.now() / 1000
+                ) {
+                  continue;
+                }
+
                 const toastId = `tribunal-dispute:${key}`;
                 activeIds.add(toastId);
                 if (cancelled) continue;
@@ -270,6 +300,10 @@ export function TribunalDisputeToasts() {
                       } catch {
                         // Session dismissal still applies when storage is blocked.
                       }
+                      shownToasts.delete(toastId);
+                      toast.dismiss(toastId);
+                    }}
+                    onExpire={() => {
                       shownToasts.delete(toastId);
                       toast.dismiss(toastId);
                     }}
