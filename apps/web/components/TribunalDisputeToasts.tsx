@@ -1,0 +1,334 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import { Address, isAddress } from "viem";
+import { gnosis } from "viem/chains";
+import { useAccount } from "wagmi";
+import { chainConfigMap } from "@/configs/chains";
+import { isProd } from "@/configs/isProd";
+import { safeABI } from "@/src/customAbis";
+import { cvStrategyABI } from "@/src/generated";
+import { getEnvPublicClient } from "@/utils/publicClient";
+
+const REFRESH_MS = 60_000;
+const LEGACY_GNOSIS_TRIBUNAL =
+  "0xD8a63B2F234b487cEAddc422C8246adD2C814203";
+
+const activeDisputesQuery = `
+  query TribunalActiveDisputes {
+    proposalDisputes(first: 1000, where: { status: 0 }) {
+      id
+      disputeId
+      createdAt
+      proposal {
+        id
+        proposalNumber
+        metadata {
+          title
+        }
+        strategy {
+          id
+          registryCommunity {
+            id
+          }
+        }
+      }
+    }
+  }
+`;
+
+type ActiveDispute = {
+  id: string;
+  disputeId: string;
+  createdAt: string;
+  proposal: {
+    id: string;
+    proposalNumber: string;
+    metadata: { title: string | null } | null;
+    strategy: {
+      id: string;
+      registryCommunity: { id: string };
+    };
+  };
+};
+
+const dismissalKey = (account: string, chainId: number, dispute: ActiveDispute) =>
+  `gardens.tribunal-dispute-dismissed:${account.toLowerCase()}:${chainId}:${dispute.proposal.id.toLowerCase()}:${dispute.id.toLowerCase()}`;
+
+function remainingTime(deadline: number, now: number) {
+  const seconds = Math.max(0, deadline - now);
+  if (seconds === 0) return "Timeout reached";
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  if (days > 0) return `${days}d ${hours}h remaining`;
+  if (hours > 0) return `Less than 1 day: ${hours}h ${minutes}m remaining`;
+  return `Less than 1 day: ${Math.max(1, Math.ceil(seconds / 60))}m remaining`;
+}
+
+function TribunalDisputeNotice({
+  dispute,
+  chainId,
+  chainName,
+  defaultRuling,
+  timeoutSeconds,
+  onDismiss,
+}: {
+  dispute: ActiveDispute;
+  chainId: number;
+  chainName: string;
+  defaultRuling: number;
+  timeoutSeconds: number;
+  onDismiss: () => void;
+}) {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const interval = window.setInterval(
+      () => setNow(Math.floor(Date.now() / 1000)),
+      30_000,
+    );
+    return () => window.clearInterval(interval);
+  }, []);
+
+  // rule() accepts a timeout only after this timestamp, not at the exact second.
+  const deadline = Number(dispute.createdAt) + timeoutSeconds + 1;
+  const outcome =
+    defaultRuling === 1 ? "Approve — proposal returns to Active"
+    : defaultRuling === 2 ? "Reject — proposal is Rejected"
+    : "None — timeout resolution is unavailable";
+  const proposal = dispute.proposal;
+  const href = `/gardens/${chainId}/${proposal.strategy.registryCommunity.id}/${proposal.strategy.id}/proposal-${proposal.proposalNumber}`;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <strong>Tribunal ruling needed · {chainName}</strong>
+        <button
+          type="button"
+          aria-label="Dismiss this dispute reminder"
+          className="text-lg leading-none opacity-70 hover:opacity-100"
+          onClick={onDismiss}
+        >
+          ×
+        </button>
+      </div>
+      <a className="font-semibold underline" href={href}>
+        {proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`}
+      </a>
+      <span>{remainingTime(deadline, now)}</span>
+      <span>Default if timeout is applied: {outcome}.</span>
+    </div>
+  );
+}
+
+export function TribunalDisputeToasts() {
+  const { address, isConnected } = useAccount();
+  const shown = useRef(new Map<string, number>());
+  const dismissedThisSession = useRef(new Set<string>());
+
+  useEffect(() => {
+    const shownToasts = shown.current;
+    for (const toastId of shownToasts.keys()) toast.dismiss(toastId);
+    shownToasts.clear();
+    if (!isConnected || address == null) return;
+
+    let cancelled = false;
+    let refreshing = false;
+    const account = address;
+    const chains = Object.values(chainConfigMap).filter(
+      (chain) => (isProd ? !chain.isTestnet : chain.isTestnet),
+    );
+
+    const refresh = async () => {
+      if (refreshing || cancelled) return;
+      refreshing = true;
+      try {
+        await Promise.all(
+          chains.map(async (chain) => {
+            try {
+              const fetchDisputes = async (endpoint: string) => {
+                const response = await fetch(endpoint, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: activeDisputesQuery }),
+                });
+                if (!response.ok) throw new Error(`Subgraph HTTP ${response.status}`);
+                const result = (await response.json()) as {
+                  data?: { proposalDisputes: ActiveDispute[] };
+                  errors?: unknown[];
+                };
+                if ((result.errors?.length ?? 0) > 0 || result.data == null) {
+                  throw new Error("Subgraph query failed");
+                }
+                return result.data.proposalDisputes;
+              };
+              let disputes: ActiveDispute[];
+              try {
+                disputes = await fetchDisputes(
+                  chain.publishedSubgraphUrl ?? chain.subgraphUrl,
+                );
+              } catch (error) {
+                if (!chain.publishedSubgraphUrl) throw error;
+                disputes = await fetchDisputes(chain.subgraphUrl);
+              }
+
+              const client = getEnvPublicClient(chain.id);
+              const activeIds = new Set<string>();
+              for (const dispute of disputes) {
+                if (cancelled) return;
+                const proposal = dispute.proposal;
+                const strategy = proposal.strategy.id;
+                if (!isAddress(strategy)) continue;
+                const key = dismissalKey(account, chain.id, dispute);
+                let dismissed = dismissedThisSession.current.has(key);
+                try {
+                  dismissed ||= window.localStorage.getItem(key) === "true";
+                } catch {
+                  // The notice still works if browser storage is unavailable.
+                }
+                if (dismissed) continue;
+
+                let onchainStatus: number;
+                let defaultRuling: number;
+                let timeoutSeconds: number;
+                let isOwner: boolean;
+                try {
+                  const [onchainProposal, mappedProposalNumber] =
+                    await Promise.all([
+                      client.readContract({
+                        address: strategy as Address,
+                        abi: cvStrategyABI,
+                        functionName: "getProposal",
+                        args: [BigInt(proposal.proposalNumber)],
+                      }),
+                      client.readContract({
+                        address: strategy as Address,
+                        abi: cvStrategyABI,
+                        functionName: "disputeIdToProposalId",
+                        args: [BigInt(dispute.disputeId)],
+                      }),
+                    ]);
+                  onchainStatus = Number(onchainProposal[5]);
+                  if (
+                    onchainStatus !== 5 ||
+                    mappedProposalNumber !== BigInt(proposal.proposalNumber)
+                  ) {
+                    continue;
+                  }
+                  const config = await client.readContract({
+                    address: strategy as Address,
+                    abi: cvStrategyABI,
+                    functionName: "arbitrableConfigs",
+                    args: [onchainProposal[10]],
+                  });
+                  const tribunalSafe =
+                    chain.id === gnosis.id &&
+                    Number(dispute.disputeId) >= 62 &&
+                    Number(dispute.disputeId) <= 69 ?
+                      LEGACY_GNOSIS_TRIBUNAL
+                    : config[1];
+                  if (!isAddress(tribunalSafe)) continue;
+                  defaultRuling = Number(config[4]);
+                  timeoutSeconds = Number(config[5]);
+                  isOwner = await (
+                    tribunalSafe.toLowerCase() === account.toLowerCase() ?
+                      Promise.resolve(true)
+                    : client.readContract({
+                        address: tribunalSafe as Address,
+                        abi: safeABI,
+                        functionName: "isOwner",
+                        args: [account],
+                      })
+                  );
+                } catch (error) {
+                  console.warn("Could not verify tribunal dispute", {
+                    chainId: chain.id,
+                    proposalId: proposal.id,
+                    error,
+                  });
+                  continue;
+                }
+                if (onchainStatus !== 5 || !isOwner) continue;
+
+                const toastId = `tribunal-dispute:${key}`;
+                activeIds.add(toastId);
+                if (cancelled) continue;
+                shownToasts.set(toastId, chain.id);
+                if (toast.isActive(toastId)) continue;
+                toast.warn(
+                  <TribunalDisputeNotice
+                    dispute={dispute}
+                    chainId={chain.id}
+                    chainName={chain.name}
+                    defaultRuling={defaultRuling}
+                    timeoutSeconds={timeoutSeconds}
+                    onDismiss={() => {
+                      dismissedThisSession.current.add(key);
+                      try {
+                        window.localStorage.setItem(key, "true");
+                      } catch {
+                        // Session dismissal still applies when storage is blocked.
+                      }
+                      shownToasts.delete(toastId);
+                      toast.dismiss(toastId);
+                    }}
+                  />,
+                  {
+                    toastId,
+                    autoClose: false,
+                    closeButton: false,
+                    closeOnClick: false,
+                    draggable: false,
+                  },
+                );
+              }
+
+              if (cancelled) return;
+              for (const [toastId, shownChainId] of shownToasts) {
+                if (shownChainId === chain.id && !activeIds.has(toastId)) {
+                  toast.dismiss(toastId);
+                  shownToasts.delete(toastId);
+                }
+              }
+            } catch (error) {
+              console.warn("Could not refresh tribunal dispute reminders", {
+                chainId: chain.id,
+                error,
+              });
+            }
+          }),
+        );
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), REFRESH_MS);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key == null || event.newValue !== "true") return;
+      const toastId = `tribunal-dispute:${event.key}`;
+      if (shownToasts.has(toastId)) {
+        dismissedThisSession.current.add(event.key);
+        toast.dismiss(toastId);
+        shownToasts.delete(toastId);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("storage", onStorage);
+      for (const toastId of shownToasts.keys()) toast.dismiss(toastId);
+      shownToasts.clear();
+    };
+  }, [address, isConnected]);
+
+  return null;
+}

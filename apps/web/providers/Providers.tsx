@@ -33,6 +33,7 @@ import { publicProvider } from "wagmi/providers/public";
 import ThemeProvider from "./ThemeProvider";
 import { TransactionNotificationProvider } from "./TransactionNotificationProvider";
 import { UrqlProvider } from "./UrqlProvider";
+import { TribunalDisputeToasts } from "@/components/TribunalDisputeToasts";
 import { CHAINS, getConfigByChain } from "@/configs/chains";
 import { QUERY_PARAMS } from "@/constants/query-params";
 import {
@@ -569,7 +570,10 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
         <AddrethConfig>
           <ThemeProvider>
             <ThemeAware>
-              <PubSubProvider>{children}</PubSubProvider>
+              <PubSubProvider>
+                {children}
+                <TribunalDisputeToasts />
+              </PubSubProvider>
             </ThemeAware>
           </ThemeProvider>
         </AddrethConfig>
