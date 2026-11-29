@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 import { Address, isAddress } from "viem";
 import { gnosis } from "viem/chains";
@@ -61,9 +62,9 @@ function remainingTime(deadline: number, now: number) {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3_600);
   const minutes = Math.floor((seconds % 3_600) / 60);
-  if (days > 0) return `${days}d ${hours}h remaining`;
-  if (hours > 0) return `Less than 1 day: ${hours}h ${minutes}m remaining`;
-  return `Less than 1 day: ${Math.max(1, Math.ceil(seconds / 60))}m remaining`;
+  if (days > 0) return `${days}d ${hours}h left`;
+  if (hours > 0) return `${hours}h ${minutes}m left`;
+  return `${Math.max(1, Math.ceil(seconds / 60))}m left`;
 }
 
 function TribunalDisputeNotice({
@@ -113,32 +114,48 @@ function TribunalDisputeNotice({
     };
   }, [deadline, onExpire]);
   const outcome =
-    defaultRuling === 1 ? "Approve — proposal returns to Active"
-    : defaultRuling === 2 ? "Reject — proposal is Rejected"
-    : "None — timeout resolution is unavailable";
+    defaultRuling === 1 ? "Approve"
+    : defaultRuling === 2 ? "Reject"
+    : "None";
+  const outcomeColor =
+    defaultRuling === 1 ? "text-green-700 dark:text-emerald-300"
+    : defaultRuling === 2 ? "text-red-700 dark:text-red-300"
+    : "text-neutral-content";
   const proposal = dispute.proposal;
   const href = `/gardens/${chainId}/${proposal.strategy.registryCommunity.id}/${proposal.strategy.id}/proposal-${proposal.proposalNumber}`;
 
   if (now >= deadline) return null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <strong>Tribunal ruling needed · {chainName}</strong>
+    <div className="flex min-w-0 flex-col gap-2 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <strong className="text-xs font-semibold text-neutral-soft-content">
+          Ruling needed · {chainName}
+        </strong>
         <button
           type="button"
           aria-label="Dismiss this dispute reminder"
-          className="text-lg leading-none opacity-70 hover:opacity-100"
+          className="-m-1 rounded p-1 text-neutral-soft-content hover:text-neutral-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
           onClick={onDismiss}
         >
-          ×
+          <XMarkIcon className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <a className="font-semibold underline" href={href}>
+      <a
+        className="line-clamp-2 break-words font-medium leading-snug text-neutral-content underline decoration-neutral-soft-content/50 underline-offset-2 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
+        href={href}
+        title={proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`}
+      >
         {proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`}
       </a>
-      <span>{remainingTime(deadline, now)}</span>
-      <span>Default if timeout is applied: {outcome}.</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="font-semibold tabular-nums text-neutral-content">
+          {remainingTime(deadline, now)}
+        </span>
+        <span className="text-neutral-soft-content">
+          Default: <strong className={outcomeColor}>{outcome}</strong>
+        </span>
+      </div>
     </div>
   );
 }
@@ -286,7 +303,7 @@ export function TribunalDisputeToasts() {
                 if (cancelled) continue;
                 shownToasts.set(toastId, chain.id);
                 if (toast.isActive(toastId)) continue;
-                toast.warn(
+                toast(
                   <TribunalDisputeNotice
                     dispute={dispute}
                     chainId={chain.id}
@@ -314,6 +331,9 @@ export function TribunalDisputeToasts() {
                     closeButton: false,
                     closeOnClick: false,
                     draggable: false,
+                    icon: false,
+                    className:
+                      "!rounded-xl !border !border-neutral-soft-content/20 !bg-neutral !text-neutral-content",
                   },
                 );
               }
