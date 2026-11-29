@@ -333,7 +333,7 @@ export function TribunalDisputeToasts() {
                     draggable: false,
                     icon: false,
                     className:
-                      "!rounded-xl !border !border-neutral-soft-content/20 !bg-neutral !text-neutral-content",
+                      "!rounded-xl !border !border-warning-content !bg-neutral !text-neutral-content",
                   },
                 );
               }
