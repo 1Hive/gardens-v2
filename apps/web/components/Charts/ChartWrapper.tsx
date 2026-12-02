@@ -60,9 +60,12 @@ export const ChartWrapper = ({
   const isThresholdTooHigh =
     (typeof threshold === "number" && threshold >= 100) ||
     isThresholdOutOfReach;
+  const thresholdIsFallingIntoReach =
+    message?.startsWith("Threshold falling toward ") === true;
   const hasThresholdWarningMessage =
     proposalStatus !== "disputed" &&
-    (message === "Threshold over 100%." ||
+    (thresholdIsFallingIntoReach ||
+      message === "Threshold currently above 100 VP." ||
       message === "Threshold out of reach.");
   const legend = [
     {
@@ -90,7 +93,7 @@ export const ChartWrapper = ({
       className: "w-5 border-t-[1px] border-dashed rotate-90 -mx-3",
       info: thresholdInfo,
       value:
-        isThresholdTooHigh ? "too high"
+        isThresholdTooHigh && !thresholdIsFallingIntoReach ? "too high"
         : isThresholdBelowDisplayPrecision ? "< 0.01 VP"
         : threshold ?? 0,
     },
