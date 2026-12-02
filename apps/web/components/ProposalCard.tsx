@@ -486,6 +486,12 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
 
     const impossibleToPass =
       hasThreshold && (thresholdValue >= 100 || minThGtTotalEffPoints);
+    const thresholdIsFallingIntoReach =
+      !minThGtTotalEffPoints &&
+      thresholdValue >= 100 &&
+      stableThresholdPct != null &&
+      stableThresholdPct < 100 &&
+      willReachThreshold === true;
 
     const streamingStatusLabel =
       isStreamingType ?
@@ -513,21 +519,21 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
           : !isSignalingType && impossibleToPass ?
             <div
               className="flex items-center justify-center gap-1 tooltip tooltip-right"
-              data-tip={`${
+              data-tip={
                 minThGtTotalEffPoints ?
                   "Not enough eligible voters in this pool have activated their governance."
-                : `This proposal will not pass unless more ${
-                    minThGtTotalEffPoints ?
-                      "eligible voters activate their governance"
-                    : "funds are added"
-                  }`
-              }`}
+                : thresholdIsFallingIntoReach ?
+                  `The current threshold is ${thresholdValue} VP and is decreasing toward ${stableThresholdPct} VP. The proposal may pass as conviction grows if support and pool funds stay the same.`
+                : "The current threshold is out of reach. More pool funds or a change in governance support may be needed."
+              }
             >
               <ExclamationTriangleIcon className="w-5 h-5 text-secondary-content" />
               <span className="text-xs sm:text-sm text-secondary-content">
                 {minThGtTotalEffPoints ?
                   "Threshold out of reach"
-                : "Threshold over 100%."}
+                : thresholdIsFallingIntoReach ?
+                  `Threshold falling toward ${stableThresholdPct} VP`
+                : "Threshold currently above 100 VP"}
               </span>
             </div>
           : (
@@ -752,7 +758,7 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
                               >
                                 <span className="flex items-center gap-0.5 text-xs text-neutral-soft-content">
                                   threshold:{" "}
-                                  {impossibleToPass ?
+                                  {impossibleToPass && !thresholdIsFallingIntoReach ?
                                     "too high"
                                   : <>
                                       {thresholdPct} VP

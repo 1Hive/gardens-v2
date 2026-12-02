@@ -161,6 +161,7 @@ export const ProposalsModalSupport = forwardRef<
     const {
       currentConvictionPct,
       thresholdPct,
+      stableThresholdPct,
       hasReachedThreshold,
       willReachThreshold,
       totalSupportPct,
@@ -271,6 +272,12 @@ export const ProposalsModalSupport = forwardRef<
 
     const impossibleToPass =
       (thresholdPct ?? 0) >= 100 || minThGtTotalEffPoints;
+    const thresholdIsFallingIntoReach =
+      !minThGtTotalEffPoints &&
+      (thresholdPct ?? 0) >= 100 &&
+      stableThresholdPct != null &&
+      stableThresholdPct < 100 &&
+      willReachThreshold === true;
     const hasActiveStream = (currentFlowRateBn ?? 0n) > 0n;
     const showStreamingAboutToStart =
       isStreamingType &&
@@ -297,21 +304,21 @@ export const ProposalsModalSupport = forwardRef<
           {!isSignalingType && impossibleToPass ?
             <div
               className="flex items-center justify-center gap-1 tooltip tooltip-top sm:tooltip-right"
-              data-tip={`${
+              data-tip={
                 minThGtTotalEffPoints ?
                   "Not enough eligible voters in this pool have activated their governance."
-                : `This proposal will not pass unless more ${
-                    minThGtTotalEffPoints ?
-                      "eligible voters activate their governance"
-                    : "funds are added"
-                  }`
-              }`}
+                : thresholdIsFallingIntoReach ?
+                  `The current threshold is ${thresholdPct} VP and is decreasing toward ${stableThresholdPct} VP. The proposal may pass as conviction grows if support and pool funds stay the same.`
+                : "The current threshold is out of reach. More pool funds or a change in governance support may be needed."
+              }
             >
               <ExclamationTriangleIcon className="w-5 h-5 text-secondary-content" />
               <span className="text-xs sm:text-sm text-secondary-content">
                 {minThGtTotalEffPoints ?
                   "Threshold out of reach"
-                : "Threshold over 100%."}
+                : thresholdIsFallingIntoReach ?
+                  `Threshold falling toward ${stableThresholdPct} VP`
+                : "Threshold currently above 100 VP"}
               </span>
             </div>
           : (

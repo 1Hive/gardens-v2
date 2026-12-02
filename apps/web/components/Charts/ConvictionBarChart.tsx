@@ -77,6 +77,12 @@ const ConvictionBarChartBase = ({
   const isThresholdOverOneHundred = !isSignalingType && thresholdPct >= 100;
   const isThresholdImpossible =
     isThresholdOutOfReach || isThresholdOverOneHundred;
+  const thresholdIsFallingIntoReach =
+    isThresholdOverOneHundred &&
+    !isThresholdOutOfReach &&
+    stableThresholdPct != null &&
+    stableThresholdPct < 100 &&
+    willReachThreshold === true;
   const scenarioMappings: Record<string, ScenarioMapping> = {
     // First check if there are insufficient funds in the pool to pass the proposal.
     hasInsufficientFundsInPool: {
@@ -93,8 +99,10 @@ const ConvictionBarChartBase = ({
       details: [
         {
           message:
-            isThresholdOverOneHundred ?
-              "Threshold over 100%."
+            thresholdIsFallingIntoReach ?
+              `Threshold falling toward ${stableThresholdPct} VP.`
+            : isThresholdOverOneHundred ?
+              "Threshold currently above 100 VP."
             : "Threshold out of reach.",
           growing: null,
         },
@@ -334,6 +342,7 @@ const ConvictionBarChartBase = ({
     isSignalingType,
     isThresholdImpossible,
     isThresholdOverOneHundred,
+    thresholdIsFallingIntoReach,
     proposalSupportPct,
     proposalType,
     thresholdPct,
