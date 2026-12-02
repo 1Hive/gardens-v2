@@ -6,8 +6,8 @@ import {
   ArrowTrendingUpIcon,
 } from "@heroicons/react/24/outline";
 import { Dnum } from "dnum";
+import { Address, TransactionReceipt, encodeFunctionData } from "viem";
 import { formatUnits } from "viem";
-import { Address, useAccount, useBalance } from "wagmi";
 import {
   isMemberQuery,
   RegistryCommunity,
@@ -24,7 +24,8 @@ import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useHandleAllowance } from "@/hooks/useHandleAllowance";
-import { registryCommunityABI } from "@/src/generated";
+import { useAccount, useBalance } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi } from "@/src/generated";
 import { parseToken, roundToSignificant } from "@/utils/numbers";
 import { getTxMessage } from "@/utils/transactionMessages";
 
@@ -141,7 +142,7 @@ export const IncreasePower = ({
 
   const registryContractCallConfig = {
     address: communityAddress as Address,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
   };
 
@@ -152,6 +153,38 @@ export const IncreasePower = ({
     message: `Stake ${roundedStakedAmount} ${tokenSymbol} in ${communityName}`,
     status: "idle",
   });
+
+  const onIncreasePowerConfirmed = (
+    receipt: TransactionReceipt,
+    context?: Record<string, string>,
+  ) => {
+    lastBalanceRefreshAt.current = Date.now();
+    void refetchAccountTokenBalance();
+    publishAfterIndexed(
+      receipt,
+      {
+        topic: "member",
+        type: "update",
+        function: "increasePower",
+        containerId: communityAddress,
+        id: accountAddress,
+        chainId: urlChainId,
+      },
+      accountAddress ?
+        {
+          optimistic: {
+            kind: "community-member",
+            communityId: communityAddress,
+            memberAddress: accountAddress,
+            isRegistered: true,
+            stakedTokens:
+              context?.targetStakedAmount ??
+              targetStakedAmountRef.current.toString(),
+          },
+        }
+      : undefined,
+    );
+  };
 
   const {
     write: writeIncreasePower,
@@ -164,35 +197,10 @@ export const IncreasePower = ({
     showNotification: false,
     fallbackErrorMessage:
       "Error staking governance token, please report a bug.",
-    onConfirmations: (receipt) => {
-      lastBalanceRefreshAt.current = Date.now();
-      void refetchAccountTokenBalance();
-      publishAfterIndexed(
-        receipt,
-        {
-          topic: "member",
-          type: "update",
-          function: "increasePower",
-          containerId: communityAddress,
-          id: accountAddress,
-          chainId: urlChainId,
-        },
-        accountAddress ?
-          {
-            optimistic: {
-              kind: "community-member",
-              communityId: communityAddress,
-              memberAddress: accountAddress,
-              isRegistered: true,
-              stakedTokens: targetStakedAmountRef.current.toString(),
-            },
-          }
-        : undefined,
-      );
-    },
+    onConfirmations: onIncreasePowerConfirmed,
   });
 
-  const { write: writeDecreasePower, status: decreaseStatus } =
+  const { write: writeDecreasePower, isLoading: decreasePowerLoading } =
     useContractWriteWithConfirmations({
       ...registryContractCallConfig,
       functionName: "decreasePower",
@@ -275,13 +283,33 @@ export const IncreasePower = ({
     setHasInteracted(false);
   }, [accountAddress, communityAddress, initialStakedAmountBn]);
 
-  const { allowanceTxProps: allowanceTx, handleAllowance } = useHandleAllowance(
+  const {
+    allowanceTxProps: allowanceTx,
+    handleAllowance,
+    batchTxProps,
+    batchBlocked,
+  } = useHandleAllowance(
     accountAddress,
     tokenGarden,
     communityAddress as Address,
     stakeDifferenceBn,
     () => writeIncreasePower(),
-    { transactionLabel: `Approve ${tokenSymbol}` },
+    {
+      transactionLabel: `Approve ${tokenSymbol}`,
+      batch: {
+        intent: `increase-power:${communityAddress.toLowerCase()}`,
+        action: () => ({
+          to: communityAddress as Address,
+          data: encodeFunctionData({
+            abi: registryCommunityAbi,
+            functionName: "increasePower",
+            args: [stakeDifferenceBn],
+          }),
+        }),
+        context: () => ({ targetStakedAmount: stakedAmountBn.toString() }),
+        onConfirmed: onIncreasePowerConfirmed,
+      },
+    },
   );
 
   const AddedStake = [
@@ -302,6 +330,10 @@ export const IncreasePower = ({
       message: `You cannot stake more than your available balance of ${roundToSignificant(accountTokenBalancePlusStakeAmount ?? 0, 4)} ${tokenSymbol}`,
     },
     { condition: stakeDifferenceBn == 0n, message: "Make a change to apply" },
+    {
+      condition: batchBlocked,
+      message: "A previous batch may still be pending",
+    },
   ]);
 
   // useEffect(() => {
@@ -315,7 +347,9 @@ export const IncreasePower = ({
       <h3>Staking</h3>
       <TransactionModal
         label={`Stake ${tokenSymbol} in ${communityName}`}
-        transactions={[allowanceTx, votingPowerTx]}
+        transactions={
+          batchTxProps ? [batchTxProps] : [allowanceTx, votingPowerTx]
+        }
         isOpen={isOpenModal}
         onClose={() => setIsOpenModal(false)}
       />
@@ -475,7 +509,7 @@ export const IncreasePower = ({
                 className="!w-full"
                 isLoading={
                   increasePowerStatus === "loading" ||
-                  decreaseStatus === "loading"
+                  decreasePowerLoading
                 }
                 testId="btn-stake"
               >

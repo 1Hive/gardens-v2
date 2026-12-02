@@ -2,16 +2,10 @@ import { FC, Fragment, useEffect, useMemo, useState } from "react";
 // @ts-ignore - no types available
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
 import { blo } from "blo";
+import { Address } from "viem";
 import { formatEther } from "viem";
+import { mainnet } from "viem/chains";
 import { gnosis } from "viem/chains";
-import {
-  Address,
-  mainnet,
-  useAccount,
-  useContractRead,
-  useEnsAvatar,
-  useEnsName,
-} from "wagmi";
 import {
   ArbitrableConfig,
   CVProposal,
@@ -38,11 +32,12 @@ import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { MetadataV1, useIpfsFetch } from "@/hooks/useIpfsFetch";
 import { usePreferredReadClient } from "@/hooks/usePreferredReadClient";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
+import { useAccount, useContractRead, useEnsAvatar, useEnsName } from "@/hooks/wagmiV2Compatibility";
 import { safeABI } from "@/src/customAbis";
 import {
-  cvStrategyABI,
-  iArbitratorABI,
-  safeArbitratorABI,
+  cvStrategyAbi,
+  iArbitratorAbi,
+  safeArbitratorAbi,
 } from "@/src/generated";
 import { DisputeStatus, PoolTypes, ProposalStatus } from "@/types";
 import { delayAsync } from "@/utils/delayAsync";
@@ -123,7 +118,7 @@ export const DisputeModal: FC<Props> = ({
     const fetchArbitrationCost = async () => {
       try {
         const nextArbitrationCost = await readClient.readContract({
-          abi: iArbitratorABI,
+          abi: iArbitratorAbi,
           functionName: "arbitrationCost",
           address: arbitrationConfig.arbitrator as Address,
           args: ["0x0"],
@@ -153,7 +148,7 @@ export const DisputeModal: FC<Props> = ({
 
   const { data: disputeCooldown } = useContractRead({
     chainId,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "DISPUTE_COOLDOWN_SEC",
     address: proposalData.strategy.id as Address,
   });
@@ -215,7 +210,7 @@ export const DisputeModal: FC<Props> = ({
       contractName: "CVStrategy",
       functionName: "disputeProposal",
       value: totalStake,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       address: proposalData?.strategy.id as Address,
       onSuccess: () => {
         setIsModalOpened(false);
@@ -296,7 +291,7 @@ export const DisputeModal: FC<Props> = ({
   const { write: writeSubmitRuling } = useContractWriteWithConfirmations({
     contractName: "SafeArbitrator",
     functionName: "executeRuling",
-    abi: safeArbitratorABI,
+    abi: safeArbitratorAbi,
     address: arbitrationConfig?.arbitrator as Address,
     onSuccess: () => {
       setIsModalOpened(false);
@@ -317,7 +312,7 @@ export const DisputeModal: FC<Props> = ({
   const { write: writeRuleAbstain } = useContractWriteWithConfirmations({
     contractName: "CVStrategy",
     functionName: "rule",
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     address: proposalData.strategy.id as Address,
     args: [BigInt(lastDispute?.disputeId ?? 0), BigInt(ABSTAINED_RULING)],
     onSuccess: () => {

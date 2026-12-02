@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Abi, Address } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { CVStrategy } from "#/subgraph/.graphclient";
 import { useViemClient } from "./useViemClient";
-import { cvStrategyABI } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 import { SCALE_PRECISION } from "@/utils/numbers";
 
 export function useTotalVoterStakedPct(strategy: CVStrategy) {
@@ -26,7 +26,7 @@ export function useTotalVoterStakedPct(strategy: CVStrategy) {
     }
     const voterStakeData = await client.readContract({
       address: strategy.id as Address,
-      abi: cvStrategyABI as Abi,
+      abi: cvStrategyAbi as Abi,
       functionName: "getTotalVoterStakePct",
       args: [address as Address],
     });

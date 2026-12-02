@@ -1,6 +1,7 @@
+import { Address, erc20Abi } from "viem";
 import { useEffect, useState } from "react";
 import { zeroAddress } from "viem";
-import { Address, erc20ABI } from "wagmi";
+
 import { usePoolAmount } from "./usePoolAmount";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
@@ -59,17 +60,17 @@ export const usePoolToken = ({
         const [name, symbol, decimals] = await Promise.all([
           tokenClient.readContract({
             address: poolTokenAddr as Address,
-            abi: erc20ABI,
+            abi: erc20Abi,
             functionName: "name",
           }),
           tokenClient.readContract({
             address: poolTokenAddr as Address,
-            abi: erc20ABI,
+            abi: erc20Abi,
             functionName: "symbol",
           }),
           tokenClient.readContract({
             address: poolTokenAddr as Address,
-            abi: erc20ABI,
+            abi: erc20Abi,
             functionName: "decimals",
           }),
         ]);

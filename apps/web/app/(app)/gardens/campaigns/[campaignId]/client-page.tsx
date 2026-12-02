@@ -14,11 +14,11 @@ import { blo } from "blo";
 import Image from "next/image";
 import Link from "next/link";
 import { Address } from "viem";
-import { useAccount, useEnsAvatar, useEnsName } from "wagmi";
 
 import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
 import { SuperfluidLeaderboardModal } from "@/components/SuperfluidLeaderboard";
+import { useAccount, useEnsAvatar, useEnsName } from "@/hooks/wagmiV2Compatibility";
 import {
   fetchSuperfluidLeaderboard,
   LeaderboardResponse,

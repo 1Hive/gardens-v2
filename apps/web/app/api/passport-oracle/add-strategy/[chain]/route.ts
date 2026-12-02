@@ -9,9 +9,9 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { getConfigByChain } from "@/configs/chains";
 import {
-  passportScorerABI,
-  registryCommunityABI,
-  cvStrategyABI,
+  passportScorerAbi,
+  registryCommunityAbi,
+  cvStrategyAbi,
 } from "@/src/generated";
 import { getViemChain } from "@/utils/web3";
 
@@ -71,7 +71,7 @@ export async function POST(req: Request, { params }: RouteContext) {
     let registryCommunityAddress: Address;
     try {
       registryCommunityAddress = await client.readContract({
-        abi: cvStrategyABI,
+        abi: cvStrategyAbi,
         address: strategy,
         functionName: "registryCommunity",
       });
@@ -87,7 +87,7 @@ export async function POST(req: Request, { params }: RouteContext) {
     let councilSafeAddress: Address;
     try {
       councilSafeAddress = await client.readContract({
-        abi: registryCommunityABI,
+        abi: registryCommunityAbi,
         address: registryCommunityAddress,
         functionName: "councilSafe",
       });
@@ -101,7 +101,7 @@ export async function POST(req: Request, { params }: RouteContext) {
 
     try {
       const data = {
-        abi: passportScorerABI,
+        abi: passportScorerAbi,
         address: PASSPORT_SCORER_ADDRESS,
         functionName: "addStrategy" as const,
         args: [

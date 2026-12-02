@@ -9,7 +9,7 @@ vi.mock("viem", () => ({
 vi.mock("viem/accounts", () => ({ privateKeyToAccount: vi.fn() }));
 vi.mock("@/configs/chains", () => ({ getConfigByChain: vi.fn() }));
 vi.mock("@/providers/urql", () => ({ initUrqlClient: vi.fn() }));
-vi.mock("@/src/generated", () => ({ passportScorerABI: [] }));
+vi.mock("@/src/generated", () => ({ passportScorerAbi: [] }));
 vi.mock("@/utils/gitcoin-passport", () => ({
   fetchPassportScoreRecord: vi.fn(),
   getEffectivePassportScore: (

@@ -8,7 +8,7 @@ import { AnyVariables, Client, createClient, fetchExchange, gql } from "urql";
 import { Address, createPublicClient, formatUnits, http, parseAbi } from "viem";
 import { chainConfigMap } from "@/configs/chains";
 import { getSuperfluidPointsClientByEnv } from "@/services/superfluid-points";
-import { erc20ABI } from "@/src/generated";
+import { erc20Abi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { isValidCid } from "@/utils/ipfs";
 import { getViemChain } from "@/utils/web3";
@@ -1880,7 +1880,7 @@ const getDecimals = async (
   try {
     const decimals = await client.readContract({
       address: token,
-      abi: erc20ABI,
+      abi: erc20Abi,
       functionName: "decimals",
     });
     return Number(decimals);

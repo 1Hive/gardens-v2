@@ -1,4 +1,4 @@
-import { useChainId } from "wagmi";
+import { useChainId } from "@/hooks/wagmiV2Compatibility";
 import { useChainIdFromPath } from "./useChainIdFromPath";
 
 function normalizeChainId(chainId?: number | string) {

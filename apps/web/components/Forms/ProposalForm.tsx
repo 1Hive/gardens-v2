@@ -4,7 +4,6 @@ import React, { useState, useMemo, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Address, encodeAbiParameters, parseUnits } from "viem";
-import { useAccount, useContractRead, useToken } from "wagmi";
 import {
   Allo,
   ArbitrableConfig,
@@ -25,7 +24,8 @@ import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
-import { alloABI, cvStrategyABI } from "@/src/generated";
+import { useAccount, useContractRead, useToken } from "@/hooks/wagmiV2Compatibility";
+import { alloAbi, cvStrategyAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { getEventFromReceipt } from "@/utils/contracts";
 import { ipfsJsonUpload } from "@/utils/ipfsUtils";
@@ -212,7 +212,7 @@ export const ProposalForm = ({
 
   const { write } = useContractWriteWithConfirmations({
     address: alloInfo.id as Address,
-    abi: alloABI,
+    abi: alloAbi,
     contractName: "Allo",
     functionName: "registerRecipient",
     confirmations: 1,
@@ -283,7 +283,7 @@ export const ProposalForm = ({
 
   const { data: thresholdFromContract } = useContractRead({
     address: strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     chainId: chainIdFromPath,
     functionName: "calculateThreshold",
     args: [

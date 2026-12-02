@@ -15,7 +15,7 @@ import {
 import { getConfigByChain } from "@/configs/chains";
 import { isProd } from "@/configs/isProd";
 import { initUrqlClient } from "@/providers/urql";
-import { passportScorerABI } from "@/src/generated";
+import { passportScorerAbi } from "@/src/generated";
 import { fetchPassportScore } from "@/utils/gitcoin-passport";
 import { CV_PASSPORT_THRESHOLD_SCALE } from "@/utils/numbers";
 import { getViemChain } from "@/utils/web3";
@@ -172,7 +172,7 @@ export async function POST(req: Request, { params }: RouteContext) {
 
     const nextScore = BigInt(integerScore);
     const currentScore = await client.readContract({
-      abi: passportScorerABI,
+      abi: passportScorerAbi,
       address: chainConfig.passportScorer,
       functionName: "userScores",
       args: [user as Address],
@@ -181,7 +181,7 @@ export async function POST(req: Request, { params }: RouteContext) {
     let scoreUpdatedAt: bigint | null = null;
     try {
       scoreUpdatedAt = await client.readContract({
-        abi: passportScorerABI,
+        abi: passportScorerAbi,
         address: chainConfig.passportScorer,
         functionName: "userScoreUpdatedAt",
         args: [user as Address],
@@ -213,7 +213,7 @@ export async function POST(req: Request, { params }: RouteContext) {
     });
 
     const hash = await walletClient.writeContract({
-      abi: passportScorerABI,
+      abi: passportScorerAbi,
       address: chainConfig.passportScorer,
       functionName: "addUserScore",
       chain: chain,

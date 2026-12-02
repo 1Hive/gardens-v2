@@ -11,20 +11,14 @@ import {
   parseAbiItem,
   stringToHex,
 } from "viem";
-import {
-  useAccount,
-  useContractRead,
-  useNetwork,
-  usePublicClient,
-  useWalletClient,
-} from "wagmi";
 import { Button } from "@/components/Button";
 import { InfoBox } from "@/components/InfoBox";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { CHAINS } from "@/configs/chains";
 import { useCollectQueryParams } from "@/contexts/collectQueryParams.context";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
-import { cvStrategyABI, registryCommunityABI } from "@/src/generated";
+import { useAccount, useContractRead, useNetwork, usePublicClient, useWalletClient } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import { logOnce } from "@/utils/log";
 import { shortenAddress } from "@/utils/text";
 
@@ -248,7 +242,7 @@ export default function DiamondAdminPage() {
   const selectedChain = CHAINS.find((entry) => entry.id === selectedChainId);
   const knownAbiFunctions = useMemo(
     () =>
-      [...registryCommunityABI, ...cvStrategyABI].filter(
+      [...registryCommunityAbi, ...cvStrategyAbi].filter(
         (item) => item.type === "function",
       ) as unknown as AbiFunction[],
     [],
@@ -506,7 +500,7 @@ export default function DiamondAdminPage() {
       });
 
       if (mode === "read") {
-        const response = await publicClient.call({
+        const response = await publicClient!.call({
           to: diamondAddress,
           data,
         });
@@ -634,7 +628,7 @@ export default function DiamondAdminPage() {
             {error?.message ?
               error?.message
                 .split("\n")
-                .map((line) => <p key={line}>{line}</p>)
+                .map((line: string) => <p key={line}>{line}</p>)
             : "The diamond does not expose loupe data."}
           </InfoBox>
         )}

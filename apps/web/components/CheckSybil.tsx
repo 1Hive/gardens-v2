@@ -5,12 +5,6 @@ import { toast } from "react-toastify";
 import { Address } from "viem";
 import { celo } from "viem/chains";
 import {
-  useAccount,
-  useContractRead,
-  usePublicClient,
-  useWalletClient,
-} from "wagmi";
-import {
   CVStrategy,
   getGoodDollarStrategyDocument,
   getGoodDollarStrategyQuery,
@@ -30,7 +24,8 @@ import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useGoodDollarSdk } from "@/hooks/useGoodDollar";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
-import { goodDollarABI } from "@/src/generated";
+import { useAccount, useContractRead, usePublicClient, useWalletClient } from "@/hooks/wagmiV2Compatibility";
+import { goodDollarAbi } from "@/src/generated";
 import { CV_PASSPORT_THRESHOLD_SCALE } from "@/utils/numbers";
 
 type SubmitPassportResponse = {
@@ -108,7 +103,7 @@ export function CheckSybil({
     refetch: refetchGoodDollarIsVerifiedInGardens,
   } = useContractRead({
     address: chainFromPath?.goodDollar,
-    abi: goodDollarABI,
+    abi: goodDollarAbi,
     functionName: "userValidity",
     args: [walletAddr as Address],
     enabled:
@@ -384,7 +379,7 @@ export function CheckSybil({
 
       const sdk = new IdentitySDK({
         account: connectedWalletClient.account.address as `0x${string}`,
-        publicClient,
+        publicClient: publicClient!,
         walletClient: connectedWalletClient,
         env:
           (process.env.NEXT_PUBLIC_CHEAT_GOODDOLLAR_ENV as contractEnv) ??

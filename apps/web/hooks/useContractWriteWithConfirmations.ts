@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getDataSuffix, submitReferral } from "@divvi/referral-sdk";
-import { WriteContractMode, WriteContractResult } from "@wagmi/core";
+import { submitReferral } from "@divvi/referral-sdk";
 import { toast } from "react-toastify";
-import { Abi, Address, TransactionReceipt, isAddress } from "viem";
-import { celo } from "viem/chains";
+import { Abi, Address, Hex, TransactionReceipt, isAddress } from "viem";
 import {
   useAccount,
   useChainId,
-  useContractWrite,
-  UseContractWriteConfig,
   usePublicClient,
-  useWaitForTransaction,
+  useWaitForTransactionReceipt,
   useWalletClient,
+  useWriteContract,
 } from "wagmi";
 import { useChainIdFromPath } from "./useChainIdFromPath";
 import { useTransactionNotification } from "./useTransactionNotification";
 import { chainConfigMap } from "@/configs/chains";
+import { divviDataSuffix, shouldTrackDivvi } from "@/utils/divvi";
 import { useCollectQueryParams } from "@/contexts/collectQueryParams.context";
 import { useFlag } from "@/hooks/useFlag";
 import { abiWithErrors } from "@/utils/abi";
@@ -42,22 +40,46 @@ export type ComputedStatus =
   | "waiting"
   | undefined;
 
+type WriteContractResult = { hash: Hex };
+type WriteOverrides = {
+  address?: Address;
+  abi?: Abi | readonly unknown[];
+  functionName?: string;
+  args?: readonly unknown[];
+  account?: Address;
+  value?: bigint;
+  gas?: bigint;
+  dataSuffix?: Hex;
+};
+type WriteProps = WriteOverrides & {
+  chainId?: number;
+  contractName: string;
+  onConfirmations?: (receipt: TransactionReceipt) => void;
+  confirmations?: number;
+  showNotification?: boolean;
+  fallbackErrorMessage?: string;
+  onSuccess?: (
+    data: WriteContractResult,
+    variables?: WriteOverrides,
+    context?: unknown,
+  ) => void;
+  onError?: (
+    error: Error,
+    variables?: WriteOverrides,
+    context?: unknown,
+  ) => void;
+  onSettled?: (
+    data?: WriteContractResult,
+    error?: Error | null,
+    variables?: WriteOverrides,
+    context?: unknown,
+  ) => void;
+};
+
 const isRpcTransactionHash = (hash?: string): hash is `0x${string}` =>
   /^0x[a-fA-F0-9]{64}$/.test(hash ?? "");
 
 const DIRECT_WALLET_FALLBACK_GAS_LIMIT = 1_500_000n;
-
-// Divvi configuration constants
-const DIVVI_CONSUMER =
-  process.env.NEXT_PUBLIC_DIVVI_CONSUMER ??
-  "0x3c4d7f1a2b5e8c6f9e4b5a2c3d4e5f6a7b8c9d0e";
-const DIVVI_PROVIDERS = process.env.NEXT_PUBLIC_DIVVI_PROVIDERS?.split(",") ?? [
-  "0x0423189886d7966f0dd7e7d256898daeee625dca",
-  "0x5f0a55fad9424ac99429f635dfb9bf20c3360ab8",
-];
-
-const IS_E2E =
-  process.env.NEXT_PUBLIC_E2E === "true" || process.env.E2E === "true";
 
 const getWalletConnectApprovalLink = (
   connectorId?: string,
@@ -82,19 +104,7 @@ const getWalletConnectApprovalLink = (
  * - showNotification: to show status update with toast
  * @returns
  */
-export function useContractWriteWithConfirmations<
-  TAbi extends Abi | readonly unknown[],
-  TFunctionName extends string,
-  TMode extends WriteContractMode = undefined,
->(
-  props: UseContractWriteConfig<TAbi, TFunctionName, TMode> & {
-    onConfirmations?: (receipt: TransactionReceipt) => void;
-    confirmations?: number;
-    contractName: string;
-    showNotification?: boolean;
-    fallbackErrorMessage?: string;
-  },
-) {
+export function useContractWriteWithConfirmations(props: WriteProps) {
   const toastId = props.contractName + "_" + props.functionName;
   const chainIdFromWallet = useChainId();
   const chainIdFromPath = useChainIdFromPath();
@@ -129,7 +139,7 @@ export function useContractWriteWithConfirmations<
   }, [queryParams]);
 
   const shouldDivviTrack = useMemo(() => {
-    return !IS_E2E && resolvedChaindId === celo.id;
+    return shouldTrackDivvi(resolvedChaindId);
   }, [resolvedChaindId]);
 
   const abiWithCustomErrors = useMemo(() => {
@@ -138,19 +148,12 @@ export function useContractWriteWithConfirmations<
   }, [props.abi]);
 
   const dataSuffix = useMemo(() => {
-    if (!shouldDivviTrack) return undefined;
-
-    const suffix = getDataSuffix({
-      consumer: DIVVI_CONSUMER as Address,
-      providers: DIVVI_PROVIDERS as Address[],
-    });
-
-    return (suffix.startsWith("0x") ? suffix : `0x${suffix}`) as `0x${string}`;
-  }, [shouldDivviTrack]);
+    return divviDataSuffix(resolvedChaindId);
+  }, [resolvedChaindId]);
 
   const propsWithChainId = {
     ...props,
-    abi: (abiWithCustomErrors ?? props.abi) as TAbi,
+    abi: abiWithCustomErrors ?? props.abi,
     chainId: resolvedChaindId,
     dataSuffix,
     confirmations:
@@ -172,20 +175,48 @@ export function useContractWriteWithConfirmations<
     );
   }
 
-  const txResult = useContractWrite(
-    propsWithChainId as UseContractWriteConfig<TAbi, TFunctionName, TMode>,
-  );
+  const txResult = useWriteContract();
 
   const simulationToastId = `${toastId}_sim`;
 
+  const writeWithWagmiAsync = useCallback(
+    async (overrides?: WriteOverrides) => {
+      const request = {
+        address: overrides?.address ?? props.address,
+        abi: overrides?.abi ?? abiWithCustomErrors ?? props.abi,
+        functionName: overrides?.functionName ?? props.functionName,
+        args: overrides?.args ?? props.args,
+        account: overrides?.account ?? props.account,
+        value: overrides?.value ?? props.value,
+        gas: overrides?.gas ?? props.gas,
+        dataSuffix: overrides?.dataSuffix ?? dataSuffix,
+        chainId: resolvedChaindId,
+      };
+      try {
+        const hash = await txResult.writeContractAsync(request as any);
+        const data = { hash };
+        props.onSuccess?.(data, overrides);
+        props.onSettled?.(data, null, overrides);
+        return data;
+      } catch (error) {
+        const normalized =
+          error instanceof Error ? error : new Error(String(error));
+        props.onError?.(normalized, overrides);
+        props.onSettled?.(undefined, normalized, overrides);
+        throw normalized;
+      }
+    },
+    [
+      txResult.writeContractAsync,
+      props,
+      abiWithCustomErrors,
+      dataSuffix,
+      resolvedChaindId,
+    ],
+  );
+
   const writeWithWalletClientAsync = useCallback(
-    async (
-      overrides?: Parameters<
-        NonNullable<typeof txResult.writeAsync>
-      >[0] extends undefined ?
-        undefined
-      : Parameters<NonNullable<typeof txResult.writeAsync>>[0],
-    ) => {
+    async (overrides?: WriteOverrides) => {
       if (!walletClient) {
         throw new Error("Wallet client is not available");
       }
@@ -270,19 +301,13 @@ export function useContractWriteWithConfirmations<
   );
 
   const simulateAndWriteAsync = useCallback(
-    async (
-      overrides?: Parameters<
-        NonNullable<typeof txResult.writeAsync>
-      >[0] extends undefined ?
-        undefined
-      : Parameters<NonNullable<typeof txResult.writeAsync>>[0],
-    ) => {
+    async (overrides?: WriteOverrides) => {
       const isMockConnector = connector?.id === "mock";
       if (!isMockConnector && !forceSimulate) {
         setDirectWriteResult({ status: "idle" });
 
         try {
-          return await txResult.writeAsync?.(overrides as any);
+          return await writeWithWagmiAsync(overrides);
         } catch (error) {
           if (shouldRetryWithWalletClient(error)) {
             console.warn(
@@ -301,7 +326,7 @@ export function useContractWriteWithConfirmations<
         !props.abi ||
         !props.functionName
       ) {
-        return txResult.writeAsync?.(overrides as any);
+        return writeWithWagmiAsync(overrides);
       }
 
       const accountForSimulation =
@@ -338,7 +363,7 @@ export function useContractWriteWithConfirmations<
         throw error;
       }
 
-      return txResult.writeAsync?.(overrides as any);
+      return writeWithWagmiAsync(overrides);
     },
     [
       connectedAddress,
@@ -353,7 +378,7 @@ export function useContractWriteWithConfirmations<
       props.value,
       (props as any)?.account,
       resolvedChaindId,
-      txResult.writeAsync,
+      writeWithWagmiAsync,
       txResult.variables,
       simulationToastId,
       writeWithWalletClientAsync,
@@ -361,12 +386,12 @@ export function useContractWriteWithConfirmations<
   );
 
   const simulateAndWrite = useCallback(
-    (overrides?: Parameters<NonNullable<typeof txResult.write>>[0]) => {
+    (overrides?: WriteOverrides) => {
       simulateAndWriteAsync(overrides as any).catch(() => {
         /* error already surfaced via toast/console */
       });
     },
-    [simulateAndWriteAsync, txResult.write],
+    [simulateAndWriteAsync],
   );
 
   propsWithChainId.onError = (
@@ -375,8 +400,7 @@ export function useContractWriteWithConfirmations<
     props.onError?.(...params);
   };
 
-  const rawTransactionHash =
-    directWriteResult.data?.hash ?? txResult.data?.hash;
+  const rawTransactionHash = directWriteResult.data?.hash ?? txResult.data;
   const transactionHash =
     isRpcTransactionHash(rawTransactionHash) ? rawTransactionHash : undefined;
   const safeTransactionHash =
@@ -385,11 +409,11 @@ export function useContractWriteWithConfirmations<
     : undefined;
 
   // Hook does not run unless hash is defined.
-  const txWaitResult = useWaitForTransaction({
+  const txWaitResult = useWaitForTransactionReceipt({
     hash: transactionHash,
     chainId: +resolvedChaindId,
     confirmations: propsWithChainId.confirmations,
-    enabled: transactionHash != null,
+    query: { enabled: transactionHash != null },
   });
   const transactionError =
     directWriteResult.error ?? txResult.error ?? txWaitResult.error;
@@ -420,7 +444,7 @@ export function useContractWriteWithConfirmations<
       return "waiting";
     }
 
-    if (txWaitResult.status === "loading") {
+    if (txWaitResult.status === "pending") {
       return "loading";
     }
 
@@ -432,11 +456,7 @@ export function useContractWriteWithConfirmations<
       return "error";
     }
 
-    if (txWaitResult.status === "idle") {
-      return "waiting";
-    }
-
-    return txWaitResult.status;
+    return "waiting";
   }, [
     directWriteResult.data,
     directWriteResult.status,
@@ -456,7 +476,9 @@ export function useContractWriteWithConfirmations<
 
   useTransactionNotification({
     toastId,
-    transactionData: directWriteResult.data ?? txResult.data,
+    transactionData:
+      directWriteResult.data ??
+      (txResult.data ? { hash: txResult.data } : undefined),
     transactionHash,
     safeTransactionHash,
     safeAddress: connectedAddress,
@@ -586,16 +608,20 @@ export function useContractWriteWithConfirmations<
   return {
     ...txResult,
     ...txWaitResult,
-    data: directWriteResult.data ?? txResult.data,
+    data:
+      directWriteResult.data ??
+      (txResult.data ? { hash: txResult.data } : undefined),
     error: directWriteResult.error ?? txResult.error,
     write: simulateAndWrite,
     writeAsync: simulateAndWriteAsync,
     isLoading:
       directWriteResult.status === "loading" ||
-      txResult.isLoading ||
-      txWaitResult.isLoading,
+      txResult.isPending ||
+      (transactionHash != null && txWaitResult.isPending),
     transactionStatus: computedStatus as ComputedStatus | undefined,
-    transactionData: directWriteResult.data ?? txResult.data,
+    transactionData:
+      directWriteResult.data ??
+      (txResult.data ? { hash: txResult.data } : undefined),
     confirmationsStatus: txWaitResult.status,
     confirmed: !!txWaitResult.isSuccess,
   };

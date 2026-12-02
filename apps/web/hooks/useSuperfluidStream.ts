@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gql } from "urql";
 import { Address } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
 import { useSuperfluidSugraphClient as useSuperfluidSugraphClient } from "./useSuperfluidSubgraphClient";

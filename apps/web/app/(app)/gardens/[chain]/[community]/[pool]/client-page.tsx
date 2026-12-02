@@ -10,13 +10,6 @@ import {
 } from "@heroicons/react/24/outline";
 import { Address, formatUnits } from "viem";
 import {
-  useAccount,
-  useBalance,
-  useChainId,
-  useContractRead,
-  useToken,
-} from "wagmi";
-import {
   getAlloQuery,
   getCommunityDocument,
   getCommunityQuery,
@@ -64,7 +57,8 @@ import {
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
 import { useSuperfluidToken } from "@/hooks/useSuperfluidToken";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
-import { cvStrategyABI, registryCommunityABI } from "@/src/generated";
+import { useAccount, useBalance, useChainId, useContractRead, useToken } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { logOnce } from "@/utils/log";
 import { getMemberActivationState } from "@/utils/memberActivation";
@@ -353,7 +347,7 @@ export default function ClientPage({
   //New queries and logic for PoolGovernance component
   const { data: memberPower, refetch: refetchMemberPower } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "memberPowerInStrategy",
     args: [wallet as Address, strategy?.id as Address],
     chainId: chainId,
@@ -807,7 +801,7 @@ export default function ClientPage({
   const { data: lastRebalanceAtValue, refetch: refetchLastRebalanceAt } =
     useContractRead({
       address: strategy?.id as Address,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       functionName: "lastRebalanceAt",
       chainId,
       enabled: isStreamingPool && !!strategy?.id,
@@ -815,7 +809,7 @@ export default function ClientPage({
     });
   const { data: isAuthorizedRebalanceCaller } = useContractRead({
     address: strategy?.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "isAuthorizedRebalanceCaller",
     args: wallet ? [wallet] : undefined,
     chainId,
@@ -842,7 +836,7 @@ export default function ClientPage({
   const { write: writeRebalance, isLoading: isRebalanceLoading } =
     useContractWriteWithConfirmations({
       address: strategy?.id as Address,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       functionName: "rebalance",
       contractName: "CVStrategy",
       fallbackErrorMessage:

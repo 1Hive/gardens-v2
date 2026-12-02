@@ -2,6 +2,7 @@
 const isProdEnv =
   process.env.NEXT_PUBLIC_ENV_GARDENS === "prod" ||
   process.env.VERCEL_ENV === "production";
+const isPreviewBuild = process.env.VERCEL_ENV === "preview";
 
 module.exports = {
   reactStrictMode: true,
@@ -131,7 +132,9 @@ module.exports = {
     ],
   },
   serverExternalPackages: ["ably"],
-  productionBrowserSourceMaps: true,
+  // Skip preview source maps to keep compilation within Vercel's standard
+  // build memory limit; production retains Sentry source maps.
+  productionBrowserSourceMaps: !isPreviewBuild,
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -166,6 +169,7 @@ module.exports = withSentryConfig(module.exports, {
   // Keep source maps hidden only in production environments
   hideSourceMaps: isProdEnv,
   sourcemaps: {
+    disable: isPreviewBuild,
     deleteSourcemapsAfterUpload: isProdEnv,
   },
 

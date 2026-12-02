@@ -11,9 +11,9 @@ import {
 import { blo } from "blo";
 import Image from "next/image";
 import { Address } from "viem";
-import { useAccount } from "wagmi";
 import { Badge } from "@/components/Badge";
 import { Modal } from "@/components/Modal";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { WalletEntry } from "@/types";
 
 interface CampaignLeaderboardModalProps {

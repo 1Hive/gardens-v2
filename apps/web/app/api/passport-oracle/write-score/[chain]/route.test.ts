@@ -43,7 +43,7 @@ vi.mock("@/providers/urql", () => ({
   })),
 }));
 
-vi.mock("@/src/generated", () => ({ passportScorerABI: [] }));
+vi.mock("@/src/generated", () => ({ passportScorerAbi: [] }));
 
 vi.mock("@/utils/gitcoin-passport", () => ({
   fetchPassportScore: mocks.fetchPassportScore,

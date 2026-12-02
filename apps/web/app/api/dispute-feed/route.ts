@@ -9,7 +9,7 @@ import {
   isAddress,
 } from "viem";
 import { getConfigByChain } from "@/configs/chains";
-import { cvStrategyABI, safeArbitratorABI } from "@/src/generated";
+import { cvStrategyAbi, safeArbitratorAbi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { getViemChain } from "@/utils/web3";
 
@@ -121,7 +121,7 @@ function findDecodedEvent<TArgs>({
   address,
 }: {
   receipt: TransactionReceipt;
-  abi: typeof cvStrategyABI | typeof safeArbitratorABI;
+  abi: typeof cvStrategyAbi | typeof safeArbitratorAbi;
   eventName: string;
   address?: Address;
 }): DecodedEvent<TArgs> | null {
@@ -401,7 +401,7 @@ export async function POST(request: Request) {
 
   const proposalDisputedEvent = findDecodedEvent<ProposalDisputedArgs>({
     receipt,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     eventName: "ProposalDisputed",
   });
 
@@ -461,7 +461,7 @@ export async function POST(request: Request) {
 
   const disputeCreationEvent = findDecodedEvent<DisputeCreationArgs>({
     receipt,
-    abi: safeArbitratorABI,
+    abi: safeArbitratorAbi,
     eventName: "DisputeCreation",
     address: configuredArbitrator,
   });
@@ -486,7 +486,7 @@ export async function POST(request: Request) {
 
   const dispute = await publicClient.readContract({
     address: configuredArbitrator,
-    abi: safeArbitratorABI,
+    abi: safeArbitratorAbi,
     functionName: "disputes",
     args: [proposalDisputedEvent.args.disputeId - 1n],
   });
