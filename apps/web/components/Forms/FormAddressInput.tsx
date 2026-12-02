@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { RegisterOptions } from "react-hook-form";
 import { Address, createPublicClient, http, isAddress } from "viem";
-import { useEnsAddress, useEnsAvatar, useEnsName, useNetwork } from "wagmi";
 import { FormInput } from "./FormInput";
 import { LoadingSpinner } from "../LoadingSpinner";
 import { newLogo } from "@/assets";
@@ -13,8 +12,9 @@ import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useFlag } from "@/hooks/useFlag";
 import { usePoolLink } from "@/hooks/usePoolLink";
+import { useEnsAddress, useEnsAvatar, useEnsName, useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { safeABI } from "@/src/customAbis";
-import { erc20ABI } from "@/src/generated";
+import { erc20Abi } from "@/src/generated";
 import { isENS } from "@/utils/web3";
 
 type Props = {
@@ -196,12 +196,12 @@ export const FormAddressInput = ({
       const [symbol, decimals] = await Promise.all([
         client.readContract({
           address: address as Address,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "symbol",
         }),
         client.readContract({
           address: address as Address,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "decimals",
         }),
       ]);

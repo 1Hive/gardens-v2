@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Address, isAddress, parseUnits, zeroAddress } from "viem";
 import { polygon } from "viem/chains";
-import { useToken } from "wagmi";
 import { TokenGarden } from "#/subgraph/.graphclient";
 import { AddressListInput } from "./AddressListInput";
 import { FormAddressInput } from "./FormAddressInput";
@@ -34,8 +33,9 @@ import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useSuperfluidToken } from "@/hooks/useSuperfluidToken";
+import { useToken } from "@/hooks/wagmiV2Compatibility";
 import { superTokenFactoryAbi } from "@/src/customAbis";
-import { registryCommunityABI } from "@/src/generated";
+import { registryCommunityAbi } from "@/src/generated";
 import {
   DisputeOutcome,
   PointSystems,
@@ -549,7 +549,7 @@ export function PoolForm({
 
   const { write: writeCreatePool } = useContractWriteWithConfirmations({
     address: communityAddr,
-    abi: filterFunctionFromABI(registryCommunityABI, (item) => {
+    abi: filterFunctionFromABI(registryCommunityAbi, (item) => {
       return (
         item.name === "createPool" &&
         item.inputs[1].name === "_params" &&

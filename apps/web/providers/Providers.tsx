@@ -1,4 +1,5 @@
 "use client";
+import { mainnet } from "viem/chains";
 
 import React, {
   Suspense,
@@ -10,26 +11,21 @@ import React, {
 } from "react";
 import { AddrethConfig } from "addreth";
 import { ConnectKitProvider, getDefaultConnectors, useModal } from "connectkit";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { Bounce, ToastContainer } from "react-toastify";
-import { Address, createWalletClient, custom, isAddress } from "viem";
+import { Address, Chain, isAddress } from "viem";
 import { base } from "viem/chains";
 import {
-  Chain,
   ConnectorAlreadyConnectedError,
-  configureChains,
   createConfig,
-  mainnet,
+  http,
   useAccount,
   useConnect,
-  useNetwork,
-  WagmiConfig,
+  WagmiProvider,
 } from "wagmi";
 import { connect, disconnect } from "wagmi/actions";
-import { MockConnector } from "wagmi/connectors/mock";
-import { WalletConnectConnector } from "wagmi/connectors/walletConnect";
-import { jsonRpcProvider } from "wagmi/providers/jsonRpc";
-import { publicProvider } from "wagmi/providers/public";
+import { mock, walletConnect } from "wagmi/connectors";
 import ThemeProvider from "./ThemeProvider";
 import { TransactionNotificationProvider } from "./TransactionNotificationProvider";
 import { UrqlProvider } from "./UrqlProvider";
@@ -42,6 +38,7 @@ import {
 } from "@/contexts/collectQueryParams.context";
 import { PubSubProvider } from "@/contexts/pubsub.context";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
+import { useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useTheme } from "@/providers/ThemeProvider";
 import { logOnce } from "@/utils/log";
@@ -74,10 +71,12 @@ const APP_URL =
 const APP_ICON = `${APP_URL}/favicon.ico`;
 const APP_METADATA = {
   name: APP_NAME,
+  icon: APP_ICON,
   description: APP_DESCRIPTION,
   url: APP_URL,
   icons: [APP_ICON],
 };
+const queryClient = new QueryClient();
 const WALLET_STORAGE_MIGRATION_KEY =
   "gardens.wallet-storage-migration.connectkit.v2";
 const STALE_WALLET_STORAGE_EXACT_KEYS = new Set([
@@ -274,175 +273,90 @@ const getWalletConnectApprovedChainIds = (provider: any) => {
   );
 };
 
-class RequiredChainWalletConnectConnector extends WalletConnectConnector {
-  private readonly requiredChainId?: number;
-
-  constructor({
-    requiredChainId,
-    ...config
-  }: ConstructorParameters<typeof WalletConnectConnector>[0] & {
-    requiredChainId?: number;
-  }) {
-    super(config);
-    this.requiredChainId = requiredChainId;
-  }
-
-  async connect(
-    config: { chainId?: number; pairingTopic?: string } = {},
-  ): Promise<{
-    account: Address;
-    chain: { id: number; unsupported: boolean };
-  }> {
-    const targetChainId = this.getRequiredTargetChainId(config.chainId);
-    const provider = await this.getProvider();
-
-    if (provider.session && targetChainId != null) {
-      const approvedChainIds = getWalletConnectApprovedChainIds(provider);
-      if (!approvedChainIds.has(targetChainId)) {
-        console.info(
-          "[walletconnect-debug] disconnecting session missing target chain",
-          {
-            targetChainId,
-            approvedChainIds: Array.from(approvedChainIds),
-          },
-        );
-        await provider.disconnect().catch((error: unknown) => {
-          console.info("[walletconnect-debug] failed to disconnect session", {
-            error,
-          });
-        });
-      }
-    }
-
-    if (!provider.session && targetChainId != null) {
-      const optionalChains = this.chains
-        .filter((chain) => chain.id !== targetChainId)
-        .map((chain) => chain.id);
-      const relayDisplayUri = (uri: string) => {
-        this.emit("message", { type: "display_uri", data: uri });
-      };
-
-      console.info("[walletconnect-debug] required chain pairing request", {
-        targetChainId,
-        optionalChains,
-      });
-
-      provider.on?.("display_uri", relayDisplayUri);
-
-      try {
-        this.emit("message", { type: "connecting" });
-        await provider.connect({
-          pairingTopic: config.pairingTopic,
-          chains: [targetChainId],
-          optionalChains,
-        });
-      } finally {
-        provider.removeListener?.("display_uri", relayDisplayUri);
-        provider.off?.("display_uri", relayDisplayUri);
-      }
-    }
-
-    return super.connect(config);
-  }
-
-  private getRequiredTargetChainId(chainId?: number) {
-    const targetChainId = chainId ?? this.requiredChainId;
-
-    if (targetChainId && !this.isChainUnsupported(targetChainId)) {
-      return targetChainId;
-    }
-
-    return undefined;
-  }
-}
-
 const createCustomConfig = (
   preferredChain: Chain | undefined,
   preferredSimulatedChain: Chain | undefined,
   simulatedWallet?: Address,
 ) => {
-  const configuredChains = getConfiguredChains(preferredChain);
-  const { chains, publicClient } = configureChains(configuredChains, [
-    jsonRpcProvider({
-      rpc: (chain) => ({
-        http:
-          getConfigByChain(chain.id)?.rpcUrl?.trim() ??
-          chain.rpcUrls.default.http[0],
-      }),
-    }),
-    publicProvider(),
-  ]);
+  const chains = getConfiguredChains(preferredChain) as [Chain, ...Chain[]];
   const walletConnectProjectId =
     process.env.NEXT_PUBLIC_WALLET_CONNECT_ID ?? "";
-  // Do not pass walletConnectProjectId here: ConnectKit constructs the
-  // WalletConnect provider eagerly, so replacing that connector afterwards
-  // leaves an extra provider racing the real QR pairing session.
   const defaultConnectors = getDefaultConnectors({
-    chains,
-    app: {
-      ...APP_METADATA,
-      icon: APP_ICON,
-    },
+    app: APP_METADATA,
+    walletConnectProjectId,
   });
-  const walletConnectConnector =
+  const requiredChainWalletConnect =
     walletConnectProjectId ?
-      new RequiredChainWalletConnectConnector({
-        chains,
-        requiredChainId: preferredChain?.id,
-        options: {
+      (connectorConfig: Parameters<ReturnType<typeof walletConnect>>[0]) => {
+        const connector = walletConnect({
           projectId: walletConnectProjectId,
           showQrModal: false,
           isNewChainsStale: false,
           metadata: APP_METADATA,
-        },
-      })
-    : null;
-  const connectors =
-    walletConnectConnector ?
-      defaultConnectors.map((connector) =>
-        connector.id === "walletConnectLegacy" ?
-          walletConnectConnector
-        : connector,
-      )
-    : defaultConnectors;
-
-  let simulatedConnector: MockConnector | undefined;
-  if (simulatedWallet) {
-    const simulatedChain = preferredSimulatedChain ?? chains[0] ?? mainnet;
-    const mockWalletClient = createWalletClient({
-      account: simulatedWallet,
-      chain: simulatedChain,
-      transport: custom({
-        async request({ method }) {
-          throw new Error(
-            `Simulated wallet cannot respond to "${method}" requests.`,
-          );
-        },
-      }),
-    });
-
-    simulatedConnector = new MockConnector({
-      chains,
-      options: {
-        walletClient: mockWalletClient,
-        chainId: simulatedChain.id,
-        flags: {
-          isAuthorized: true,
-        },
-      },
-    });
-  }
-
-  const resolvedConnectors =
-    simulatedConnector ? [simulatedConnector, ...connectors] : connectors;
-
+        })(connectorConfig);
+        const connectNormally = connector.connect.bind(connector);
+        (connector as any).connect = async (params: any = {}) => {
+          const targetChainId = params.chainId ?? preferredChain?.id;
+          if (targetChainId != null) {
+            const provider = (await connector.getProvider()) as any;
+            if (
+              provider?.session &&
+              !getWalletConnectApprovedChainIds(provider).has(targetChainId)
+            ) {
+              await provider.disconnect();
+            }
+            if (!provider?.session) {
+              const optionalChains = chains
+                .filter((chain) => chain.id !== targetChainId)
+                .map((chain) => chain.id);
+              const displayUri = (uri: string) =>
+                connectorConfig.emitter.emit("message", {
+                  type: "display_uri",
+                  data: uri,
+                });
+              provider.on?.("display_uri", displayUri);
+              try {
+                await provider.connect({
+                  chains: [targetChainId],
+                  optionalChains,
+                });
+              } finally {
+                provider.off?.("display_uri", displayUri);
+              }
+            }
+          }
+          return connectNormally({ ...params, chainId: targetChainId });
+        };
+        return connector;
+      }
+    : undefined;
+  const connectors = defaultConnectors.map((factory) =>
+    requiredChainWalletConnect && (factory as any).type === "walletConnect" ?
+      (requiredChainWalletConnect as typeof factory)
+    : factory,
+  );
+  const simulatedConnector =
+    simulatedWallet ? mock({ accounts: [simulatedWallet] }) : undefined;
+  const config = createConfig({
+    chains,
+    connectors:
+      simulatedConnector ? [simulatedConnector, ...connectors] : connectors,
+    transports: Object.fromEntries(
+      chains.map((chain) => [
+        chain.id,
+        http(
+          getConfigByChain(chain.id)?.rpcUrl?.trim() ||
+            chain.rpcUrls.default.http[0],
+        ),
+      ]),
+    ) as Record<number, ReturnType<typeof http>>,
+    ssr: true,
+  });
   return {
-    config: createConfig({
-      autoConnect: true,
-      connectors: resolvedConnectors,
-      publicClient,
-    }),
-    simulatedConnector,
+    config,
+    simulatedConnector: config.connectors.find(
+      (connector) => connector.id === "mock",
+    ),
   };
 };
 
@@ -487,8 +401,9 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
   const [wagmiConfig, setWagmiConfig] = useState<CustomWagmiConfig | null>(
     null,
   );
-  const [simulatedConnector, setSimulatedConnector] =
-    useState<MockConnector | null>(null);
+  const [simulatedConnector, setSimulatedConnector] = useState<
+    CustomWagmiConfig["connectors"][number] | null
+  >(null);
   const [activeSimulatedWallet, setActiveSimulatedWallet] =
     useState<Address | null>(null);
 
@@ -525,7 +440,7 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
 
     if (!simulatedWallet || !simulatedConnector) {
       if (activeSimulatedWallet) {
-        disconnect()
+        disconnect(wagmiConfig)
           .catch((error) => {
             logOnce("warn", "[Simulated Wallet] Failed to disconnect", error);
           })
@@ -540,7 +455,7 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
 
     let cancelled = false;
 
-    connect({ connector: simulatedConnector })
+    connect(wagmiConfig, { connector: simulatedConnector })
       .then(() => {
         if (!cancelled) {
           setActiveSimulatedWallet(simulatedWallet);
@@ -566,18 +481,20 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
 
   return (
     <UrqlProvider>
-      <WagmiConfig config={wagmiConfig}>
-        <AddrethConfig>
-          <ThemeProvider>
-            <ThemeAware>
-              <PubSubProvider>
-                {children}
-                <TribunalDisputeToasts />
-              </PubSubProvider>
-            </ThemeAware>
-          </ThemeProvider>
-        </AddrethConfig>
-      </WagmiConfig>
+      <WagmiProvider config={wagmiConfig}>
+        <QueryClientProvider client={queryClient}>
+          <AddrethConfig>
+            <ThemeProvider>
+              <ThemeAware>
+                <PubSubProvider>
+                  {children}
+                  <TribunalDisputeToasts />
+                </PubSubProvider>
+              </ThemeAware>
+            </ThemeProvider>
+          </AddrethConfig>
+        </QueryClientProvider>
+      </WagmiProvider>
     </UrqlProvider>
   );
 };
@@ -740,7 +657,7 @@ const WalletConnectRouteChainSync = () => {
 
     void switchNetworkAsync(chainFromPath.id, {
       showReconnectToast: false,
-    }).then((result) => {
+    }).then((result: Chain | undefined) => {
       console.info("[walletconnect-debug] route chain sync completed", {
         targetChainId: chainFromPath.id,
         result: result ? { id: result.id, name: result.name } : undefined,
@@ -774,7 +691,7 @@ const WalletConnectDebugLogger = () => {
         id: connector.id,
         name: connector.name,
         ready: connector.ready,
-        chains: connector.chains.map((connectorChain) => ({
+        chains: (connector.chains as Chain[]).map((connectorChain) => ({
           id: connectorChain.id,
           name: connectorChain.name,
         })),
@@ -862,10 +779,10 @@ const WalletConnectDebugLogger = () => {
             });
           };
 
-          provider.on?.(eventName, handler);
+          (provider as any).on?.(eventName, handler);
           cleanupListeners.push(() => {
-            provider.removeListener?.(eventName, handler);
-            provider.off?.(eventName, handler);
+            (provider as any).removeListener?.(eventName, handler);
+            (provider as any).off?.(eventName, handler);
           });
         };
 

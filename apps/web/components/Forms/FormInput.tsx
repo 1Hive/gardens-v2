@@ -1,5 +1,6 @@
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 "use client";
+/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
+
 
 import React, { HTMLInputTypeAttribute, useRef } from "react";
 import { RegisterOptions, UseFormRegister } from "react-hook-form";

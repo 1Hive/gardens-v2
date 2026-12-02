@@ -1,9 +1,9 @@
 "use client";
 import React from "react";
 import { toast } from "react-toastify";
-import { useAccount } from "wagmi";
 import { Button } from "@/components/";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 
 interface SubmitPassportResponse {
   data: any;

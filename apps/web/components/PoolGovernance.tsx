@@ -1,9 +1,10 @@
 "use client";
 
+
 import React, { useState } from "react";
 import { QuestionMarkCircleIcon } from "@heroicons/react/24/outline";
 import { Dnum } from "dnum";
-import { Address, useAccount } from "wagmi";
+import { Address } from "viem";
 
 import {
   CVStrategy,
@@ -22,6 +23,7 @@ import {
   DataTable,
   InfoWrapper,
 } from "@/components/";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { Column, PointSystems } from "@/types";
 import { calculatePercentageBigInt } from "@/utils/numbers";
 

@@ -1,11 +1,12 @@
+import { Address, Hex, TransactionReceipt } from "viem";
 import { useEffect, useRef, useState } from "react";
 import { noop } from "lodash-es";
 import { formatUnits } from "viem";
-import { Address, useContractRead, usePublicClient } from "wagmi";
+import { useContractRead, usePublicClient } from "@/hooks/wagmiV2Compatibility";
 import { useContractWriteWithConfirmations } from "./useContractWriteWithConfirmations";
 import { useResolvedChainId } from "./useResolvedChainId";
 import { TransactionProps } from "@/components/TransactionModal";
-import { erc20ABI } from "@/src/generated";
+import { erc20Abi } from "@/src/generated";
 import {
   getAllowanceAction,
   getAllowanceShortfall,
@@ -16,6 +17,8 @@ import { CovenantSignature } from "@/utils/covenantSignatureStorage";
 import { delayAsync } from "@/utils/delayAsync";
 import { roundToSignificant } from "@/utils/numbers";
 import { getTxMessage } from "@/utils/transactionMessages";
+import { buildAllowanceBatchCalls } from "@/utils/atomicBatch";
+import { useAtomicBatch } from "./useAtomicBatch";
 
 export function useHandleAllowance(
   accountAddr: Address | undefined,
@@ -26,6 +29,17 @@ export function useHandleAllowance(
   options: {
     transactionLabel?: string;
     resetAllowanceIfNeeded?: boolean;
+    batch?: {
+      intent: string;
+      action: (
+        signature?: CovenantSignature,
+      ) => { to: Address; data: Hex } | undefined;
+      context?: () => Record<string, string>;
+      onConfirmed: (
+        receipt: TransactionReceipt,
+        context?: Record<string, string>,
+      ) => void;
+    };
   } = {},
 ): {
   allowanceTxProps: TransactionProps;
@@ -35,6 +49,8 @@ export function useHandleAllowance(
     covenantSignature?: CovenantSignature;
   }) => Promise<void>;
   resetState: () => void;
+  batchTxProps: TransactionProps | undefined;
+  batchBlocked: boolean;
 } {
   const chainId = useResolvedChainId();
   const publicClient = usePublicClient({ chainId });
@@ -51,11 +67,16 @@ export function useHandleAllowance(
   const [allowanceRequired, setAllowanceRequired] = useState<
     boolean | undefined
   >(undefined);
+  const batch = useAtomicBatch({
+    chainId,
+    intent: options.batch?.intent ?? "unused-allowance",
+    onConfirmed: options.batch?.onConfirmed ?? noop,
+  });
 
   const { refetch: refetchAllowance } = useContractRead({
     chainId,
     address: token?.address as Address,
-    abi: erc20ABI,
+    abi: erc20Abi,
     args: [accountAddr as Address, spenderAddr],
     functionName: "allowance",
     enabled: !!token?.address && !!accountAddr && !!spenderAddr,
@@ -67,7 +88,7 @@ export function useHandleAllowance(
     error: approveAllowanceError,
   } = useContractWriteWithConfirmations({
     address: token?.address as Address,
-    abi: erc20ABI,
+    abi: erc20Abi,
     // args: [spenderAddr, amount],
     functionName: "approve",
     contractName: "ERC20",
@@ -90,6 +111,8 @@ export function useHandleAllowance(
     formAmount?: bigint;
     covenantSignature?: CovenantSignature;
   }) => {
+    if (batch.hasPending())
+      throw new Error("A previous batch may still be pending.");
     const currentAllowance = await refetchAllowance();
 
     if (args?.formAmount != null) {
@@ -135,6 +158,21 @@ export function useHandleAllowance(
       triggerNextTx(args?.covenantSignature);
     } else {
       setAllowanceRequired(true);
+      const action = options.batch?.action(args?.covenantSignature);
+      if (action && token?.address && chainId) {
+        const calls = buildAllowanceBatchCalls(
+          {
+            token: token.address as Address,
+            spender: spenderAddr,
+            amount,
+            shortfall: allowanceShortfall,
+            action: allowanceAction,
+          },
+          action,
+        );
+        if (await batch.sendIfSupported(calls, options.batch?.context?.()))
+          return;
+      }
       if (allowanceAction === "increase") {
         activeAllowanceMethod.current = "increaseAllowance";
         setOnSuccess(() => () => triggerNextTx(args?.covenantSignature));
@@ -156,7 +194,14 @@ export function useHandleAllowance(
           message: `Resetting allowance for ${token?.symbol} to 0`,
           status: "loading",
         });
-        await writeAllowTokenAsync({ args: [spenderAddr, 0n] });
+        const reset = await writeAllowTokenAsync({ args: [spenderAddr, 0n] });
+        if (!reset?.hash || !publicClient)
+          throw new Error("Allowance reset was not submitted.");
+        const resetReceipt = await publicClient.waitForTransactionReceipt({
+          hash: reset.hash,
+        });
+        if (resetReceipt.status !== "success")
+          throw new Error("Allowance reset failed.");
         setAllowanceTxProps({
           contractName:
             options.transactionLabel ?? `${token?.symbol} expenditure approval`,
@@ -194,6 +239,7 @@ export function useHandleAllowance(
   }, [increaseTransactionStatus]);
 
   const resetState = () => {
+    batch.resetUi();
     activeAllowanceMethod.current = "approve";
     setAllowanceRequired(undefined);
     setAllowanceTxProps((x) => ({
@@ -208,5 +254,22 @@ export function useHandleAllowance(
     allowanceRequired,
     handleAllowance,
     resetState,
+    batchTxProps:
+      batch.state === "idle" ?
+        undefined
+      : {
+          contractName: options.transactionLabel ?? "Atomic batch",
+          message:
+            batch.state === "unknown" ?
+              "Batch outcome is unknown. Check your wallet before retrying."
+            : getTxMessage(
+                batch.state === "loading" ? "loading"
+                : batch.state === "waiting" ? "waiting"
+                : batch.state,
+                batch.error,
+              ),
+          status: batch.state === "unknown" ? "waiting" : batch.state,
+        },
+    batchBlocked: batch.isBlocked,
   };
 }

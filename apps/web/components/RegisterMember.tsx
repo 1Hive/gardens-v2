@@ -1,8 +1,14 @@
 "use client";
 
-import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
+import React, {
+  useMemo,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
+import { Address, encodeFunctionData } from "viem";
 import { TransactionReceipt } from "viem";
-import { Address, useAccount, useBalance } from "wagmi";
 import {
   RegistryCommunity,
   TokenGarden,
@@ -17,7 +23,8 @@ import { useCovenantAgreementSignature } from "@/hooks/useCovenantAgreementSigna
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { useHandleAllowance } from "@/hooks/useHandleAllowance";
 import { useHandleRegistration } from "@/hooks/useHandleRegistration";
-import { registryCommunityABI } from "@/src/generated";
+import { useAccount, useBalance } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi } from "@/src/generated";
 import { useErrorDetails } from "@/utils/getErrorName";
 import { gte } from "@/utils/numbers";
 
@@ -59,7 +66,7 @@ export function RegisterMember({
   const registryContractCallConfig = useMemo(
     () => ({
       address: communityAddress as Address,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       contractName: "Registry Community",
     }),
     [communityAddress],
@@ -128,30 +135,33 @@ export function RegisterMember({
     ...registryContractCallConfig,
     functionName: "unregisterMember",
     fallbackErrorMessage: "Error unregistering member, please report a bug.",
-    onConfirmations: useCallback((receipt: TransactionReceipt) => {
-      publishAfterIndexed(
-        receipt,
-        {
-          topic: "member",
-          type: "delete",
-          containerId: communityAddress,
-          function: "unregisterMember",
-          id: accountAddress,
-          chainId: urlChainId,
-        },
-        accountAddress ?
+    onConfirmations: useCallback(
+      (receipt: TransactionReceipt) => {
+        publishAfterIndexed(
+          receipt,
           {
-            optimistic: {
-              kind: "community-member",
-              communityId: communityAddress,
-              memberAddress: accountAddress,
-              isRegistered: false,
-              stakedTokens: "0",
-            },
-          }
-        : undefined,
-      );
-    }, [publishAfterIndexed, communityAddress, urlChainId, accountAddress]),
+            topic: "member",
+            type: "delete",
+            containerId: communityAddress,
+            function: "unregisterMember",
+            id: accountAddress,
+            chainId: urlChainId,
+          },
+          accountAddress ?
+            {
+              optimistic: {
+                kind: "community-member",
+                communityId: communityAddress,
+                memberAddress: accountAddress,
+                isRegistered: false,
+                stakedTokens: "0",
+              },
+            }
+          : undefined,
+        );
+      },
+      [publishAfterIndexed, communityAddress, urlChainId, accountAddress],
+    ),
   });
 
   useErrorDetails(unregisterMemberError, "unregisterMember");
@@ -174,6 +184,7 @@ export function RegisterMember({
     registrationTxProps: registrationTx,
     handleRegistration,
     resetState: handleRegistrationResetState,
+    onRegistrationConfirmed,
   } = useHandleRegistration(
     communityAddress as Address,
     communityName ?? "",
@@ -185,6 +196,8 @@ export function RegisterMember({
     allowanceTxProps: allowanceTx,
     handleAllowance,
     resetState: handleAllowanceResetState,
+    batchTxProps,
+    batchBlocked,
   } = useHandleAllowance(
     accountAddress,
     // pass the normalized token object so useHandleAllowance sees a valid address
@@ -192,6 +205,20 @@ export function RegisterMember({
     communityAddress as Address,
     registrationCost,
     handleRegistration,
+    {
+      batch: {
+        intent: `register:${communityAddress.toLowerCase()}`,
+        action: (signature) => ({
+          to: communityAddress as Address,
+          data: encodeFunctionData({
+            abi: registryCommunityAbi,
+            functionName: "stakeAndRegisterMember",
+            args: [signature ?? "0x"],
+          }),
+        }),
+        onConfirmed: onRegistrationConfirmed,
+      },
+    },
   );
 
   const message = `You agree with the terms and conditions of ${communityName} covenant: 
@@ -236,6 +263,7 @@ export function RegisterMember({
       color: isMember ? "danger" : "primary",
       disabled:
         missmatchUrl ||
+        batchBlocked ||
         disableRegMemberBtnCondition.some((cond) => cond.condition),
       tooltip: tooltipMessage,
     }),
@@ -243,6 +271,7 @@ export function RegisterMember({
       isMember,
       handleClick,
       missmatchUrl,
+      batchBlocked,
       disableRegMemberBtnCondition,
       tooltipMessage,
     ],
@@ -254,7 +283,11 @@ export function RegisterMember({
     <>
       <TransactionModal
         label={`Register in ${communityName}`}
-        transactions={[covenantAgreementTx, allowanceTx, registrationTx]}
+        transactions={
+          batchTxProps ?
+            [covenantAgreementTx, batchTxProps]
+          : [covenantAgreementTx, allowanceTx, registrationTx]
+        }
         onClose={() => setIsOpenModal(false)}
         isOpen={isOpenModal}
         testId="register"

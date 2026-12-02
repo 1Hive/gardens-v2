@@ -1,12 +1,13 @@
 import { FC, useEffect, useState } from "react";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
+import { Address } from "viem";
 import { formatEther, formatUnits } from "viem";
-import { Address, useAccount, useBalance } from "wagmi";
 import { DisplayNumber } from "./DisplayNumber";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import { useHasContractCode } from "@/hooks/useHasContractCode";
 import { usePreferredReadClient } from "@/hooks/usePreferredReadClient";
-import { erc20ABI } from "@/src/generated";
+import { useAccount, useBalance } from "@/hooks/wagmiV2Compatibility";
+import { erc20Abi } from "@/src/generated";
 import { logOnce } from "@/utils/log";
 import { roundToSignificant } from "@/utils/numbers";
 
@@ -123,18 +124,18 @@ export const WalletBalance: FC<Props> = ({
         const tokenAddress = token as Address;
         const [value, decimals, symbol] = await Promise.all([
           readClient.readContract({
-            abi: erc20ABI,
+            abi: erc20Abi,
             address: tokenAddress,
             functionName: "balanceOf",
             args: [address],
           }),
           readClient.readContract({
-            abi: erc20ABI,
+            abi: erc20Abi,
             address: tokenAddress,
             functionName: "decimals",
           }),
           readClient.readContract({
-            abi: erc20ABI,
+            abi: erc20Abi,
             address: tokenAddress,
             functionName: "symbol",
           }),

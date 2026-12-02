@@ -10,7 +10,7 @@ import {
   zeroAddress,
 } from "viem";
 import { celo } from "viem/chains";
-import { useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 
 const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 

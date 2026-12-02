@@ -10,7 +10,7 @@ import React, {
 } from "react";
 import { toast, ToastOptions } from "react-toastify";
 import { UserRejectedRequestError } from "viem";
-import { useWaitForTransaction } from "wagmi";
+import { useWaitForTransaction } from "@/hooks/wagmiV2Compatibility";
 
 import { TransactionStatusNotification } from "@/components/TransactionStatusNotification";
 import {

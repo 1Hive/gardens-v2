@@ -12,13 +12,13 @@ import {
   parseAbi,
   zeroAddress,
 } from "viem";
-import { useAccount, useNetwork, usePublicClient } from "wagmi";
 import { Button } from "@/components/Button";
 import { InfoBox } from "@/components/InfoBox";
 import { Modal } from "@/components/Modal";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
 import type { ComputedStatus } from "@/hooks/useContractWriteWithConfirmations";
 import { useTransactionNotification } from "@/hooks/useTransactionNotification";
+import { useConfig, useAccount, useNetwork, usePublicClient } from "@/hooks/wagmiV2Compatibility";
 import { reportClientError } from "@/utils/clientErrorReporter";
 import { logOnce } from "@/utils/log";
 import { streamingLeaderboardRuntimeABI } from "@/utils/markeeStreaming";
@@ -66,6 +66,7 @@ export function CommunityMarkeeClaimCard({
   leaderboardAddress,
 }: Props) {
   const { address: connectedAccount } = useAccount();
+  const wagmiConfig = useConfig();
   const { chain } = useNetwork();
   const { switchNetworkAsync } = useAppSwitchNetwork();
   const publicClient = usePublicClient({ chainId });
@@ -263,7 +264,7 @@ export function CommunityMarkeeClaimCard({
     let settleHash: `0x${string}` | undefined;
     try {
       if (chain?.id !== chainId) await switchNetworkAsync?.(chainId);
-      const walletClient = await getWalletClient({ chainId });
+      const walletClient = await getWalletClient(wagmiConfig, { chainId });
       if (walletClient == null)
         throw new Error("Connect your wallet to claim.");
 

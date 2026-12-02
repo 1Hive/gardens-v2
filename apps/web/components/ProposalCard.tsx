@@ -1,5 +1,6 @@
-/* eslint-disable jsx-a11y/click-events-have-key-events */
 "use client";
+/* eslint-disable jsx-a11y/click-events-have-key-events */
+
 
 import {
   forwardRef,
@@ -19,7 +20,6 @@ import {
 
 import { usePathname } from "next/navigation";
 import { Address, formatUnits } from "viem";
-import { useBalance, useContractRead } from "wagmi";
 import {
   Allo,
   CVProposal,
@@ -46,7 +46,8 @@ import {
 } from "@/hooks/useConvictionRead";
 import { useMetadataIpfsFetch } from "@/hooks/useIpfsFetch";
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
-import { cvStrategyABI } from "@/src/generated";
+import { useBalance, useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi } from "@/src/generated";
 import { PoolTypes, ProposalStatus } from "@/types";
 import {
   SEC_TO_MONTH,
@@ -171,7 +172,7 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
       isFetched: isOnchainMetadataHashFetched,
     } = useContractRead({
       address: proposalData?.strategy?.id as Address,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       functionName: "getProposalMetadataPointer",
       args: proposalIdNumber != null ? [proposalIdNumber] : ([0n] as const),
       chainId,

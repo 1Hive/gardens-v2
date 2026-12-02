@@ -9,7 +9,7 @@ import {
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { CheckIcon } from "@heroicons/react/24/solid";
-import { FetchTokenResult } from "@wagmi/core";
+import { GetTokenReturnType } from "@wagmi/core";
 
 import { Dnum, multiply } from "dnum";
 import Image from "next/image";
@@ -18,7 +18,6 @@ import { toast } from "react-toastify";
 import { useMediaQuery } from "usehooks-ts";
 import { Address } from "viem";
 import { mainnet } from "viem/chains";
-import { useAccount, useToken } from "wagmi";
 import {
   getCommunityDocument,
   getCommunityQuery,
@@ -74,7 +73,8 @@ import {
   useSubgraphQuery,
 } from "@/hooks/useSubgraphQuery";
 import { useSubgraphQueryMultiChain } from "@/hooks/useSubgraphQueryMultiChain";
-import { registryCommunityABI, registryFactoryABI } from "@/src/generated";
+import { useAccount, useToken } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi, registryFactoryAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { logOnce } from "@/utils/log";
 import {
@@ -171,7 +171,7 @@ export default function ClientPage({
     enabled: !!tokenAddress && hasGardenTokenCode,
   });
   const resolvedTokenGarden = (tokenGarden ?? registryCommunity?.garden) as
-    | FetchTokenResult
+    | (GetTokenReturnType & { symbol: string })
     | undefined;
 
   useEffect(() => {
@@ -344,7 +344,7 @@ export default function ClientPage({
   const { write: writeSetArchive, isLoading: isSetArchiveLoading } =
     useContractWriteWithConfirmations({
       address: registryCommunity?.id as Address,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       contractName: "Registry Community",
       functionName: "setArchived",
       onConfirmations: (receipt) => {
@@ -363,7 +363,7 @@ export default function ClientPage({
     isLoading: isAcceptCouncilSafeLoading,
   } = useContractWriteWithConfirmations({
     address: registryCommunity?.id as Address,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "acceptCouncilSafe",
     onConfirmations: (receipt) => {
@@ -382,7 +382,7 @@ export default function ClientPage({
     isLoading: isDelegateProtopianLoading,
   } = useContractWriteWithConfirmations({
     address: registryFactoryAddress,
-    abi: registryFactoryABI,
+    abi: registryFactoryAbi,
     contractName: "Registry Factory",
     functionName: "delegateProtopian",
     onConfirmations: (receipt) => {

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "react-toastify";
-import { useAccount, useNetwork, useSwitchNetwork } from "wagmi";
+import { useAccount, useNetwork, useSwitchNetwork } from "@/hooks/wagmiV2Compatibility";
 import { getChain } from "@/configs/chains";
 
 const getWalletConnectDebugError = (error: unknown) => {

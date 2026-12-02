@@ -14,7 +14,7 @@ vi.mock("@/utils/publicClient", () => ({
 }));
 import {
   deliveryABI,
-  erc20ABI,
+  erc20Abi,
   GNOSIS_WETH,
   relayAdapterABI,
 } from "./markeeDelivery";
@@ -55,7 +55,7 @@ beforeEach(() => {
       {
         address: GNOSIS_WETH,
         topics: encodeEventTopics({
-          abi: erc20ABI,
+          abi: erc20Abi,
           eventName: "Transfer",
           args: { from: adapter, to: vault },
         }),

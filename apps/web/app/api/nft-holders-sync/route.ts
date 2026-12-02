@@ -15,7 +15,7 @@ import {
   getNftHoldersByAddress,
   type NftHolderFlags,
 } from "@/services/alchemy";
-import { registryFactoryABI } from "@/src/generated";
+import { registryFactoryAbi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { getViemChain } from "@/utils/web3";
 
@@ -409,7 +409,7 @@ async function syncNftHolderTypeForChain(params: {
     const simulation = await publicClient.simulateContract({
       account,
       address: registryFactory,
-      abi: registryFactoryABI,
+      abi: registryFactoryAbi,
       functionName,
       args: [additions, true],
     });
@@ -434,7 +434,7 @@ async function syncNftHolderTypeForChain(params: {
     const simulation = await publicClient.simulateContract({
       account,
       address: registryFactory,
-      abi: registryFactoryABI,
+      abi: registryFactoryAbi,
       functionName,
       args: [removals, false],
     });

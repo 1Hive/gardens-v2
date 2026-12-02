@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Address } from "viem";
-import { useContractRead, useContractReads } from "wagmi";
-import { cvStrategyABI } from "@/src/generated";
+import { useContractRead, useContractReads } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi } from "@/src/generated";
 
 type ProposalTupleWithStatus = readonly unknown[] & {
   result?: unknown;
@@ -55,7 +55,7 @@ export function useOnchainProposalStatus({
   const shouldRead = enabled && !!strategyAddress && proposalNumber != null;
   const { data, isLoading, isFetched, refetch } = useContractRead({
     address: strategyAddress,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "getProposal",
     args: proposalNumber != null ? [proposalNumber] : undefined,
     chainId,
@@ -128,7 +128,7 @@ export function useOnchainProposalStatuses<
     () =>
       liveProposals.map((proposal) => ({
         address: strategyAddress,
-        abi: cvStrategyABI,
+        abi: cvStrategyAbi,
         functionName: "getProposal",
         args: [BigInt(proposal.proposalNumber)],
         chainId,

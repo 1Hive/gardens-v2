@@ -8,21 +8,21 @@ import type {
 import { TransactionReceipt, decodeEventLog, getEventSelector } from "viem";
 import { superTokenFactoryAbi } from "@/src/customAbis";
 import {
-  alloABI,
-  cvStrategyABI,
-  passportScorerABI,
-  registryCommunityABI,
-  registryFactoryABI,
-  safeArbitratorABI,
+  alloAbi,
+  cvStrategyAbi,
+  passportScorerAbi,
+  registryCommunityAbi,
+  registryFactoryAbi,
+  safeArbitratorAbi,
 } from "@/src/generated";
 
 export const ContractABIs = {
-  CVStrategy: cvStrategyABI,
-  RegistryCommunity: registryCommunityABI,
-  RegistryFactory: registryFactoryABI,
-  Allo: alloABI,
-  PassportScorer: passportScorerABI,
-  SafeArbitrator: safeArbitratorABI,
+  CVStrategy: cvStrategyAbi,
+  RegistryCommunity: registryCommunityAbi,
+  RegistryFactory: registryFactoryAbi,
+  Allo: alloAbi,
+  PassportScorer: passportScorerAbi,
+  SafeArbitrator: safeArbitratorAbi,
   SuperTokenFactory: superTokenFactoryAbi,
 };
 

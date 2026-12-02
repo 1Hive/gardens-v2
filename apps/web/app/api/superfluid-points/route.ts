@@ -37,7 +37,7 @@ import {
   NotionSyncCleanupError,
 } from "@/services/notion-sync-progress";
 import { getSuperfluidPointsClient } from "@/services/superfluid-points";
-import { erc20ABI } from "@/src/generated";
+import { erc20Abi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { isValidCid } from "@/utils/ipfs";
 import { logger } from "@/utils/serverLogger";
@@ -2452,7 +2452,7 @@ const getDecimals = async (
   try {
     const decimals = await client.readContract({
       address: token,
-      abi: erc20ABI,
+      abi: erc20Abi,
       functionName: "decimals",
     });
     return Number(decimals);
@@ -2472,7 +2472,7 @@ const getSymbol = async (
   try {
     const symbol = await client.readContract({
       address: token,
-      abi: erc20ABI,
+      abi: erc20Abi,
       functionName: "symbol",
     });
     return typeof symbol === "string" ? symbol : token;

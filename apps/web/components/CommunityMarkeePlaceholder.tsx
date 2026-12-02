@@ -12,27 +12,20 @@ import {
   ExclamationTriangleIcon,
   PencilSquareIcon,
 } from "@heroicons/react/24/outline";
-import { getNetwork, getWalletClient } from "@wagmi/core";
+import { getWalletClient } from "@wagmi/core";
 import { useModal } from "connectkit";
 import Image from "next/image";
 import { toast } from "react-toastify";
+import { Address } from "viem";
 import {
   decodeEventLog,
+  encodeFunctionData,
   formatEther,
   getAddress,
   isAddress,
   parseEther,
   zeroAddress,
 } from "viem";
-import {
-  Address,
-  useAccount,
-  useBalance,
-  useNetwork,
-  usePublicClient,
-  useSwitchNetwork,
-  useWalletClient,
-} from "wagmi";
 import markeeLogoBlack from "@/assets/markee-logo-black.png";
 import markeeLogoWhite from "@/assets/markee-logo-white.png";
 import { Button } from "@/components/Button";
@@ -53,9 +46,19 @@ import {
 } from "@/components/TransactionModal";
 import { chainConfigMap, getExplorerUrl } from "@/configs/chains";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
+import { useAtomicBatch } from "@/hooks/useAtomicBatch";
 import { ComputedStatus } from "@/hooks/useContractWriteWithConfirmations";
 import { useEthUsdPrice } from "@/hooks/useEthUsdPrice";
 import { useTransactionNotification } from "@/hooks/useTransactionNotification";
+import {
+  useConfig,
+  useAccount,
+  useBalance,
+  useNetwork,
+  usePublicClient,
+  useSwitchNetwork,
+  useWalletClient,
+} from "@/hooks/wagmiV2Compatibility";
 import {
   CommunityMarkeeResponse,
   fetchMarkeeJson,
@@ -242,7 +245,9 @@ function PlaceholderSign({
             {totalViews.toLocaleString()}
           </span>
         )}
-        <p className={`relative z-10 w-full text-center font-mono text-lg leading-snug text-neutral-content transition-colors duration-200 group-hover:text-primary-content group-focus-within:text-primary-content ${isPlaceholder ? "opacity-80" : ""}`}>
+        <p
+          className={`relative z-10 w-full text-center font-mono text-lg leading-snug text-neutral-content transition-colors duration-200 group-hover:text-primary-content group-focus-within:text-primary-content ${isPlaceholder ? "opacity-80" : ""}`}
+        >
           {message}
         </p>
       </div>
@@ -595,10 +600,58 @@ function CommunityMarkeePreviewModal({
   const [editedMessage, setEditedMessage] = useState(message);
   const [editedName, setEditedName] = useState(topMarkeeName ?? "");
   const { address: connectedAccount } = useAccount();
+  const wagmiConfig = useConfig();
   const { chain: connectedChain } = useNetwork();
   const { switchNetworkAsync } = useAppSwitchNetwork();
   const { setOpen: setConnectModalOpen } = useModal();
   const publicClient = usePublicClient({ chainId: markeeChainId });
+  const markeeBatch = useAtomicBatch({
+    chainId: markeeChainId,
+    intent: `markee-stream:${leaderboardAddress?.toLowerCase() ?? "unknown"}`,
+    onConfirmed: (_receipt, context) => {
+      if (context?.markee && isAddress(context.markee))
+        setActiveStreamMarkee(context.markee);
+      if (context?.rate) setActiveStreamRate(BigInt(context.rate));
+      if (context?.message) {
+        setConnectedMarkeeMessage(context.message);
+        if (isTopMarkeeOwner) onMessageUpdated(context.message);
+        setMessageTransaction({
+          contractName: "Update Markee message",
+          message: "Message updated.",
+          status: "success",
+        });
+      }
+      if (context?.name) {
+        setConnectedMarkeeName(context.name);
+        setNameTransaction({
+          contractName: "Update Markee name",
+          message: "Name updated.",
+          status: "success",
+        });
+      }
+      setIsEditingMessage(false);
+      onStreamUpdated();
+    },
+  });
+  useEffect(() => {
+    if (!markeeBatch.isBlocked && markeeBatch.state === "idle") return;
+    const status =
+      markeeBatch.state === "success" ? "success"
+      : markeeBatch.state === "error" ? "error"
+      : markeeBatch.state === "unknown" ? "waiting"
+      : "loading";
+    setStreamTransaction({
+      contractName: "Start stream",
+      message:
+        markeeBatch.state === "unknown" ?
+          "Batch outcome is unknown. Check your wallet before retrying."
+        : markeeBatch.state === "success" ? "Stream started."
+        : markeeBatch.state === "error" ? "The batch failed."
+        : "Waiting for the atomic batch…",
+      status,
+    });
+    if (markeeBatch.isBlocked) setIsTransactionModalOpen(true);
+  }, [markeeBatch.state, markeeBatch.isBlocked]);
   const { data: walletClient } = useWalletClient({ chainId: markeeChainId });
   useTransactionNotification({
     chainId: markeeChainId,
@@ -643,7 +696,7 @@ function CommunityMarkeePreviewModal({
   const ownedMarkeeMessage =
     isTopMarkeeOwner ? message : connectedMarkeeMessage;
   const ownedMarkeeName =
-    isTopMarkeeOwner ? (topMarkeeName ?? "") : (connectedMarkeeName ?? "");
+    isTopMarkeeOwner ? topMarkeeName ?? "" : connectedMarkeeName ?? "";
   const activeStreamIsWinning =
     activeStreamMarkee != null &&
     topMarkeeAddress != null &&
@@ -659,7 +712,7 @@ function CommunityMarkeePreviewModal({
       ownedMarkeeAddress != null &&
       activeStreamMarkee.toLowerCase() === ownedMarkeeAddress.toLowerCase()
     ) ?
-      (ownedMarkeeMessage ?? undefined)
+      ownedMarkeeMessage ?? undefined
     : (
       selectedFundingMarkee != null &&
       activeStreamMarkee.toLowerCase() ===
@@ -1406,7 +1459,7 @@ function CommunityMarkeePreviewModal({
       originalChainId == null ||
       originalChainId === markeeChainId ||
       switchNetworkAsync == null ||
-      getNetwork().chain?.id === originalChainId
+      connectedChain?.id === originalChainId
     ) {
       return;
     }
@@ -1427,6 +1480,13 @@ function CommunityMarkeePreviewModal({
   };
 
   const handleStartStream = async () => {
+    if (markeeBatch.hasPending()) {
+      showStreamError(
+        null,
+        "A previous batch may still be pending. Check your wallet before retrying.",
+      );
+      return;
+    }
     if (!isLive) {
       setIsPreviewComplete(true);
       return;
@@ -1447,7 +1507,9 @@ function CommunityMarkeePreviewModal({
       }
       try {
         await switchNetworkAsync(markeeChainId);
-        actionWalletClient = await getWalletClient({ chainId: markeeChainId });
+        actionWalletClient = await getWalletClient(wagmiConfig, {
+          chainId: markeeChainId,
+        });
       } catch (error) {
         showStreamError(error, "Unable to switch to Ethereum Sepolia.");
         return;
@@ -1760,6 +1822,102 @@ function CommunityMarkeePreviewModal({
         setConnectedMarkeeMessage(newMarkeeMessage.trim());
         setConnectedMarkeeName(newMarkeeName.trim());
       } else {
+        // For an existing Markee, every address and calldata item is known now.
+        // Keep creation on the confirmed path because its address comes from the receipt.
+        if (
+          targetMarkeeAddress != null &&
+          (hasPendingMessageUpdate || hasPendingNameUpdate)
+        ) {
+          if (targetPoolAddress == null) {
+            const poolResult = await publicClient.readContract({
+              abi: streamingLeaderboardRuntimeABI,
+              address: leaderboardAddress,
+              args: [targetMarkeeAddress],
+              functionName: "poolOf",
+            });
+            if (isAddress(poolResult) && poolResult !== zeroAddress)
+              targetPoolAddress = getAddress(poolResult);
+          }
+          if (targetPoolAddress != null) {
+            const operations = buildMarkeeOpenStreamOperations({
+              approvalAmount: requiresApproval ? depositTopUp : 0n,
+              backer: connectedAccount,
+              board: leaderboardAddress,
+              buffer: depositTopUp,
+              cfaAgreement: getAddress(cfaResult),
+              ethx,
+              existingMarkee: existingMarkeeAddress,
+              existingRatePerSecond:
+                existingFlowRate > 0n ? existingFlowRate : undefined,
+              gdaAgreement: getAddress(gdaResult),
+              markee: targetMarkeeAddress,
+              pool: targetPoolAddress,
+              ratePerSecond: amounts.ratePerSecond,
+              wrapValue,
+            });
+            const calls = [
+              ...(hasPendingMessageUpdate ?
+                [
+                  {
+                    to: leaderboardAddress,
+                    data: encodeFunctionData({
+                      abi: streamingLeaderboardRuntimeABI,
+                      functionName: "updateMessage",
+                      args: [targetMarkeeAddress, editedMessage.trim()],
+                    }),
+                  },
+                ]
+              : []),
+              ...(hasPendingNameUpdate ?
+                [
+                  {
+                    to: leaderboardAddress,
+                    data: encodeFunctionData({
+                      abi: streamingLeaderboardRuntimeABI,
+                      functionName: "updateName",
+                      args: [targetMarkeeAddress, editedName.trim()],
+                    }),
+                  },
+                ]
+              : []),
+              {
+                to: host,
+                data: encodeFunctionData({
+                  abi: superfluidHostABI,
+                  functionName: "batchCall",
+                  args: [operations],
+                }),
+                value: wrapValue,
+              },
+            ];
+            if (
+              await markeeBatch.sendIfSupported(calls, {
+                markee: targetMarkeeAddress,
+                rate: amounts.ratePerSecond.toString(),
+                ...(hasPendingMessageUpdate ?
+                  { message: editedMessage.trim() }
+                : {}),
+                ...(hasPendingNameUpdate ? { name: editedName.trim() } : {}),
+              })
+            ) {
+              await restoreOriginalChain(originalChainId);
+              setMessageTransaction((previous) => ({
+                ...previous,
+                status: hasPendingMessageUpdate ? "loading" : "idle",
+              }));
+              setNameTransaction((previous) => ({
+                ...previous,
+                status: hasPendingNameUpdate ? "loading" : "idle",
+              }));
+              setStreamTransaction((previous) => ({
+                ...previous,
+                status: "loading",
+                message: "Waiting for the atomic batch…",
+              }));
+              return;
+            }
+          }
+        }
         if (hasPendingMessageUpdate && targetMarkeeAddress != null) {
           activeStep = "update-message";
           setMessageTransaction({
@@ -2065,7 +2223,9 @@ function CommunityMarkeePreviewModal({
       }
       try {
         await switchNetworkAsync(markeeChainId);
-        actionWalletClient = await getWalletClient({ chainId: markeeChainId });
+        actionWalletClient = await getWalletClient(wagmiConfig, {
+          chainId: markeeChainId,
+        });
       } catch (error) {
         showStreamError(error, "Unable to switch to Ethereum Sepolia.");
         return;
@@ -2317,6 +2477,7 @@ function CommunityMarkeePreviewModal({
                 className="w-full sm:w-auto"
                 disabled={
                   isStreaming ||
+                  markeeBatch.isBlocked ||
                   !canStartPreview ||
                   hasInsufficientWalletBalance ||
                   streamFormError != null ||
@@ -2370,6 +2531,7 @@ function CommunityMarkeePreviewModal({
                   (!canStartPreview ||
                     !isStreamFormDirty ||
                     isStreaming ||
+                    markeeBatch.isBlocked ||
                     isStoppingStream ||
                     isConnectedMarkeeLoading ||
                     isStreamPositionLoading ||
@@ -2398,10 +2560,10 @@ function CommunityMarkeePreviewModal({
                     "Change the stream, message, name, or funded Markee to continue."
                   : isStreamGasEstimatePending ?
                     "Estimating the network fee…"
-                  : (streamFormError ??
+                  : streamFormError ??
                     autoFundingError ??
                     insufficientBalanceMessage ??
-                    undefined)
+                    undefined
 
                 }
                 tooltipClassName="flex justify-end text-left"
@@ -2847,7 +3009,7 @@ function CommunityRevenueClaimModal({
   const claimRecipient = quote?.recipient ?? councilSafe;
   const communityChainName =
     chainId != null ?
-      (chainConfigMap[chainId]?.name ?? `chain ${chainId}`)
+      chainConfigMap[chainId]?.name ?? `chain ${chainId}`
     : "the community chain";
   const estimatedFeeAmountWei = isBridgedClaim ? bridgeFeeAmountWei : 0n;
   const totalFeeAmountWei = estimatedFeeAmountWei + networkFeeAmountWei;
@@ -4220,8 +4382,8 @@ export function CommunityMarkeePlaceholder({
       optInTransactionStatus === "success" ?
         "The community vault and Markee leaderboard were created."
       : optInTransactionStatus === "error" ?
-        (optInTransactionNotification?.error?.message ??
-        "Unable to create the community Markee leaderboard.")
+        optInTransactionNotification?.error?.message ??
+        "Unable to create the community Markee leaderboard."
       : "Creating the community vault and Markee leaderboard.",
     status: optInTransactionStatus,
   };
