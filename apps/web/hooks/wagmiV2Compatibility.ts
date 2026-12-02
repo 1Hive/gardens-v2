@@ -79,17 +79,25 @@ export function useToken(options: any): any {
     allowFailure: false,
     contracts: [
       {
+        chainId,
         address: address ?? zeroAddress,
         abi: erc20Abi,
         functionName: "symbol",
       },
       {
+        chainId,
         address: address ?? zeroAddress,
         abi: erc20Abi,
         functionName: "decimals",
       },
-      { address: address ?? zeroAddress, abi: erc20Abi, functionName: "name" },
       {
+        chainId,
+        address: address ?? zeroAddress,
+        abi: erc20Abi,
+        functionName: "name",
+      },
+      {
+        chainId,
         address: address ?? zeroAddress,
         abi: erc20Abi,
         functionName: "totalSupply",

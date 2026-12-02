@@ -76,7 +76,6 @@ const APP_METADATA = {
   url: APP_URL,
   icons: [APP_ICON],
 };
-const queryClient = new QueryClient();
 const WALLET_STORAGE_MIGRATION_KEY =
   "gardens.wallet-storage-migration.connectkit.v2";
 const STALE_WALLET_STORAGE_EXACT_KEYS = new Set([
@@ -283,7 +282,6 @@ const createCustomConfig = (
     process.env.NEXT_PUBLIC_WALLET_CONNECT_ID ?? "";
   const defaultConnectors = getDefaultConnectors({
     app: APP_METADATA,
-    walletConnectProjectId,
   });
   const requiredChainWalletConnect =
     walletConnectProjectId ?
@@ -330,11 +328,10 @@ const createCustomConfig = (
         return connector;
       }
     : undefined;
-  const connectors = defaultConnectors.map((factory) =>
-    requiredChainWalletConnect && (factory as any).type === "walletConnect" ?
-      (requiredChainWalletConnect as typeof factory)
-    : factory,
-  );
+  const connectors = [
+    ...defaultConnectors,
+    ...(requiredChainWalletConnect ? [requiredChainWalletConnect] : []),
+  ];
   const simulatedConnector =
     simulatedWallet ? mock({ accounts: [simulatedWallet] }) : undefined;
   const config = createConfig({
@@ -377,6 +374,7 @@ const Providers = ({ children }: Props) => {
 };
 
 const ProvidersWithQueryParams = ({ children }: Props) => {
+  const [queryClient] = useState(() => new QueryClient());
   const [mounted, setMounted] = useState(false);
   const chain = useChainFromPath() as Chain | undefined;
   const queryParams = useCollectQueryParams();
@@ -691,10 +689,12 @@ const WalletConnectDebugLogger = () => {
         id: connector.id,
         name: connector.name,
         ready: connector.ready,
-        chains: (connector.chains as Chain[]).map((connectorChain) => ({
-          id: connectorChain.id,
-          name: connectorChain.name,
-        })),
+        chains: ((connector as { chains?: Chain[] }).chains ?? []).map(
+          (connectorChain) => ({
+            id: connectorChain.id,
+            name: connectorChain.name,
+          }),
+        ),
         options:
           (
             connector.id === "walletConnect" ||

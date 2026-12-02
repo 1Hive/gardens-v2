@@ -12,7 +12,7 @@ import {
   ExclamationTriangleIcon,
   PencilSquareIcon,
 } from "@heroicons/react/24/outline";
-import { getWalletClient } from "@wagmi/core";
+import { getAccount, getWalletClient } from "@wagmi/core";
 import { useModal } from "connectkit";
 import Image from "next/image";
 import { toast } from "react-toastify";
@@ -1459,7 +1459,7 @@ function CommunityMarkeePreviewModal({
       originalChainId == null ||
       originalChainId === markeeChainId ||
       switchNetworkAsync == null ||
-      connectedChain?.id === originalChainId
+      getAccount(wagmiConfig).chainId === originalChainId
     ) {
       return;
     }

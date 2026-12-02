@@ -91,8 +91,9 @@ export function useAtomicBatch({
       completing.current = true;
       try {
         const result = await getCallsStatus(config, { id: pending.id! });
-        if (cancelled || classifyCallsStatus(result) === "pending") return;
-        if (classifyCallsStatus(result) === "failure") {
+        const status = classifyCallsStatus(result);
+        if (cancelled || status === "pending") return;
+        if (status === "failure") {
           save(undefined);
           setState("error");
           setError(new Error("The atomic batch failed."));

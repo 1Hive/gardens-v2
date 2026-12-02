@@ -200,7 +200,7 @@ export const IncreasePower = ({
     onConfirmations: onIncreasePowerConfirmed,
   });
 
-  const { write: writeDecreasePower, status: decreaseStatus } =
+  const { write: writeDecreasePower, isLoading: decreasePowerLoading } =
     useContractWriteWithConfirmations({
       ...registryContractCallConfig,
       functionName: "decreasePower",
@@ -509,7 +509,7 @@ export const IncreasePower = ({
                 className="!w-full"
                 isLoading={
                   increasePowerStatus === "loading" ||
-                  decreaseStatus === "pending"
+                  decreasePowerLoading
                 }
                 testId="btn-stake"
               >

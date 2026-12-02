@@ -149,7 +149,7 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
 
   const dataSuffix = useMemo(() => {
     return divviDataSuffix(resolvedChaindId);
-  }, [shouldDivviTrack]);
+  }, [resolvedChaindId]);
 
   const propsWithChainId = {
     ...props,
