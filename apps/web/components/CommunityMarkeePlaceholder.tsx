@@ -3405,7 +3405,7 @@ function CommunityRevenueClaimModal({
                     size="sm"
                     className="tooltip-top"
                   >
-                    <span>
+                    <span className="block leading-6">
                       {isBridgedClaim ?
                         "Transaction gas + Bridge fee"
                       : "Transaction gas"}
