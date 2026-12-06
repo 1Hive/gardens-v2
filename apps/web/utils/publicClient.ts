@@ -1,6 +1,7 @@
+import { PublicClient } from "viem";
 import { Chain, createPublicClient, http } from "viem";
 import { mainnet } from "viem/chains";
-import type { PublicClient } from "wagmi";
+
 import { getChain, getConfigByChain } from "@/configs/chains";
 
 const envPublicClients = new Map<number, PublicClient>();

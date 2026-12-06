@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { Address, isAddress } from "viem";
 import { gnosis } from "viem/chains";
-import { useAccount } from "wagmi";
 import { chainConfigMap } from "@/configs/chains";
 import { isProd } from "@/configs/isProd";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { safeABI } from "@/src/customAbis";
-import { cvStrategyABI } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 import { getEnvPublicClient } from "@/utils/publicClient";
 
 const REFRESH_MS = 60_000;
@@ -248,13 +248,13 @@ export function TribunalDisputeToasts() {
                     await Promise.all([
                       client.readContract({
                         address: strategy as Address,
-                        abi: cvStrategyABI,
+                        abi: cvStrategyAbi,
                         functionName: "getProposal",
                         args: [BigInt(proposal.proposalNumber)],
                       }),
                       client.readContract({
                         address: strategy as Address,
-                        abi: cvStrategyABI,
+                        abi: cvStrategyAbi,
                         functionName: "disputeIdToProposalId",
                         args: [BigInt(dispute.disputeId)],
                       }),
@@ -268,7 +268,7 @@ export function TribunalDisputeToasts() {
                   }
                   const config = await client.readContract({
                     address: strategy as Address,
-                    abi: cvStrategyABI,
+                    abi: cvStrategyAbi,
                     functionName: "arbitrableConfigs",
                     args: [onchainProposal[10]],
                   });

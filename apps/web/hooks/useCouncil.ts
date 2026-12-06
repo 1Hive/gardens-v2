@@ -1,4 +1,5 @@
-import { Address, useAccount, useContractRead } from "wagmi";
+import { Address } from "viem";
+import { useAccount, useContractRead } from "@/hooks/wagmiV2Compatibility";
 import { Maybe, RegistryCommunity } from "#/subgraph/.graphclient";
 import { useChainFromPath } from "./useChainFromPath";
 import { useFlag } from "./useFlag";
@@ -54,7 +55,7 @@ export const useCouncil = ({
       showAsCouncil ||
       councilSafeAddress?.toLowerCase() === address?.toLowerCase(),
     isCouncilMember: !!councilMembers?.some(
-      (member) => member.toLowerCase() === address?.toLowerCase(),
+      (member: Address) => member.toLowerCase() === address?.toLowerCase(),
     ),
     councilMembers,
   };

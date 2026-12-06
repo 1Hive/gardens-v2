@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { useModal } from "connectkit";
 import { formatEther, parseEther, UserRejectedRequestError } from "viem";
-import { useAccount, useBalance, useChainId } from "wagmi";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
+import { useAccount, useBalance, useChainId } from "@/hooks/wagmiV2Compatibility";
 import { MarkeeAbi } from "@/src/customAbis";
 import {
   fetchMarkeeLeaderboard,

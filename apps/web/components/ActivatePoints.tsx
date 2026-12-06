@@ -1,8 +1,9 @@
 "use client";
 
+
 import React from "react";
 import { useModal } from "connectkit";
-import { Address, useAccount } from "wagmi";
+import { Address } from "viem";
 import { CVStrategy, CVStrategyConfig } from "#/subgraph/.graphclient";
 import { Button } from "./Button";
 import { usePubSubContext } from "@/contexts/pubsub.context";
@@ -10,7 +11,8 @@ import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import useCheckAllowList from "@/hooks/useCheckAllowList";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
-import { cvStrategyABI } from "@/src/generated";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi } from "@/src/generated";
 import { useErrorDetails } from "@/utils/getErrorName";
 import { publishGovernanceChangeBeforeClosing } from "@/utils/governanceConfirmation";
 
@@ -55,7 +57,7 @@ export function ActivatePoints({
     chainId,
     address: strategy.id as Address,
     contractName: "CV Strategy",
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "activatePoints",
     fallbackErrorMessage: "Error activating points, please report a bug.",
     onConfirmations: (receipt) => {
@@ -95,7 +97,7 @@ export function ActivatePoints({
     isLoading: isLoadingDeactivatePoints,
   } = useContractWriteWithConfirmations({
     address: strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     contractName: "CV Strategy",
     functionName: "deactivatePoints",
     fallbackErrorMessage: "Error deactivating points, please report a bug.",

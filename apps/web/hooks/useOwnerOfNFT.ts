@@ -1,6 +1,7 @@
+import { erc721Abi } from "viem";
 import { useState, useEffect, useRef } from "react";
 import { Address, Chain } from "viem";
-import { erc721ABI, useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { getConfigByChain } from "@/configs/chains";
 import { NFTs } from "@/globals";
 import { getNftHolderFlagsForWallet } from "@/services/alchemy";
@@ -85,7 +86,7 @@ export function useOwnerOfNFT({
 
               const data = await publicClient.readContract({
                 address: contractAddress as Address,
-                abi: erc721ABI,
+                abi: erc721Abi,
                 functionName: "balanceOf",
                 args: [address],
               });

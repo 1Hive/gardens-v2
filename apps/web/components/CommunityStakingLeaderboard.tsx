@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { TrophyIcon } from "@heroicons/react/24/outline";
-import { FetchTokenResult } from "@wagmi/core";
+import { GetTokenReturnType } from "@wagmi/core";
 import { Address } from "viem";
-import { useContractRead } from "wagmi";
 import { Button, DataTable, DisplayNumber, EthAddress } from "@/components";
 import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
-import { registryCommunityABI } from "@/src/generated";
+import { useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi } from "@/src/generated";
 import { Column } from "@/types";
 import {
   calculatePercentageBigInt,
@@ -26,7 +26,7 @@ type MemberColumn = Column<MembersStaked>;
 
 type Props = {
   membersStaked: MembersStaked[] | undefined;
-  tokenGarden: FetchTokenResult;
+  tokenGarden: GetTokenReturnType & { symbol: string };
   communityName: string;
   communityStakedTokens: number | bigint;
   communityAddress: Address;
@@ -56,7 +56,7 @@ export function CommunityStakingLeaderboard({
   const canSeeKickControls = isCouncilMember || isCouncilSafe;
   const { data: isKickEnabled } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "isKickEnabled",
     enabled: canSeeKickControls,
   });
@@ -65,7 +65,7 @@ export function CommunityStakingLeaderboard({
     isLoading: isKickMemberLoading,
   } = useContractWriteWithConfirmations({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "kickMember",
     onConfirmations: (receipt) => {

@@ -225,6 +225,7 @@ const INDEXING_TOAST_ID = "gardens-indexing-toast";
 const INDEXING_PROBLEM_TOAST_ID = "gardens-indexing-problem-toast";
 const INDEXING_PUBLISHER_ID_FIELD = "_publisherId";
 const INDEXING_TOAST_CLASS_NAME = "no-icon hidden opacity-50 md:block";
+const INDEXING_TOAST_DELAY_MS = 2_000;
 const INDEXING_TOAST_SUCCESS_DURATION_MS = 1000;
 const INDEXING_TOAST_STYLE: React.CSSProperties = {
   width: "fit-content",
@@ -704,6 +705,7 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
   const isProgrammaticIndexingToastDismiss = useRef(false);
   const shownIndexingProblemEpisodeByChain = useRef<Record<number, string>>({});
   const [indexingProblemCheckTick, setIndexingProblemCheckTick] = useState(0);
+  const [indexingToastDelayTick, setIndexingToastDelayTick] = useState(0);
   const [publisherId] = useState(
     () =>
       globalThis.crypto?.randomUUID?.() ??
@@ -1396,6 +1398,22 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (!toast.isActive(INDEXING_TOAST_ID)) {
+      const oldestCreatedAt = Math.min(
+        ...currentChainRecords.map((record) => record.createdAt),
+      );
+      const remainingDelay = Math.min(
+        INDEXING_TOAST_DELAY_MS,
+        oldestCreatedAt + INDEXING_TOAST_DELAY_MS - Date.now(),
+      );
+      if (remainingDelay > 0) {
+        const timeoutId = window.setTimeout(() => {
+          setIndexingToastDelayTick((tick) => tick + 1);
+        }, remainingDelay);
+        return () => window.clearTimeout(timeoutId);
+      }
+    }
+
     lastIndexingToastCountByChain.current[routeChainId] = currentChainCount;
     const hasExceededProblemDelay = currentChainRecords.some(
       (record) => Date.now() - record.createdAt >= INDEXING_PROBLEM_DELAY_MS,
@@ -1471,6 +1489,7 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
     chainId,
     isMobileViewport,
     indexingProblemCheckTick,
+    indexingToastDelayTick,
     latestIndexedBlocksByChain,
     pendingIndexedPublishes,
     setAndPersistPendingIndexedPublishes,

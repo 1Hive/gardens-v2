@@ -51,7 +51,7 @@ import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
 
 import { SuperToken } from "@/hooks/useSuperfluidToken";
 import { superTokenFactoryAbi } from "@/src/customAbis";
-import { cvStrategyABI, registryCommunityABI } from "@/src/generated";
+import { cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import {
   PointSystems,
   PoolTypes,
@@ -429,7 +429,7 @@ export default function PoolHeader({
 
   const { write: rejectPoolWrite } = useContractWriteWithConfirmations({
     address: communityAddr,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "rejectPool",
     fallbackErrorMessage: "Error rejecting pool, please report a bug.",
@@ -454,7 +454,7 @@ export default function PoolHeader({
 
   const { write: addStrategyByPoolId } = useContractWriteWithConfirmations({
     address: communityAddr,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "addStrategyByPoolId",
     fallbackErrorMessage: "Error approving pool, please report a bug.",
@@ -472,7 +472,7 @@ export default function PoolHeader({
 
   const { write: removeStrategyByPoolId } = useContractWriteWithConfirmations({
     address: communityAddr,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "removeStrategyByPoolId",
     fallbackErrorMessage: "Error disabling pool, please report a bug.",
@@ -505,7 +505,7 @@ export default function PoolHeader({
         chainId: chainId,
       });
     },
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
   });
 
   const emptySetPoolParamsCore = [

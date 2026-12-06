@@ -1,5 +1,6 @@
 "use client";
 
+
 import React, {
   Fragment,
   useCallback,
@@ -19,17 +20,9 @@ import cn from "classnames";
 import { useIsMounted, useModal } from "connectkit";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { Address } from "viem";
 import { isAddress } from "viem";
 import { arbitrum, base, mainnet, optimism } from "viem/chains";
-import {
-  Address,
-  useAccount,
-  useBalance,
-  useDisconnect,
-  useEnsAvatar,
-  useEnsName,
-  useNetwork,
-} from "wagmi";
 import { getCommunityNameDocument } from "#/subgraph/.graphclient";
 import TooltipIfOverflow from "./TooltipIfOverflow";
 import { isSafeAvatarUrl } from "@/app/api/utils";
@@ -43,6 +36,7 @@ import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 import { useHasContractCode } from "@/hooks/useHasContractCode";
 import { useOwnerOfNFT } from "@/hooks/useOwnerOfNFT";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
+import { useAccount, useBalance, useDisconnect, useEnsAvatar, useEnsName, useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { formatAddress } from "@/utils/formatAddress";
 import {
   clearWalletConnectSessionStorage,
@@ -62,7 +56,7 @@ const disconnectWalletConnectProviderSession = async (
   }
 
   try {
-    const provider = await connector.getProvider();
+    const provider = (await connector.getProvider()) as any;
     if (provider?.session) {
       await provider.disconnect();
     }

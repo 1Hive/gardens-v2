@@ -26,6 +26,7 @@ type Props = {
     label: React.ReactNode;
   };
   index?: number;
+  testId?: string;
 };
 
 const statusToIcon: Record<TransactionStatus, any> = {
@@ -53,6 +54,7 @@ export function TransactionStatusNotification({
   clickHint,
   auxiliaryLink,
   index,
+  testId,
 }: Props) {
   const chain = useChainFromPath();
   const icon = statusToIcon[status];
@@ -75,7 +77,7 @@ export function TransactionStatusNotification({
   return (
     <div
       className="flex flex-row items-center gap-2"
-      data-testid="transaction-status-notification"
+      data-testid={testId ?? "transaction-status-notification"}
     >
       {icon && (
         <div className="relative flex items-center justify-center">

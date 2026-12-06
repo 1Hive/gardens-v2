@@ -11,7 +11,7 @@ import { getEnvPublicClient } from "@/utils/publicClient";
 export const GNOSIS_WETH = getAddress(
   "0x6a023ccd1ff6f2045c3309768ead9e68f978f6e1",
 );
-export const erc20ABI = parseAbi([
+export const erc20Abi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 ]);
@@ -155,7 +155,7 @@ export async function requestRelayQuote({
 export async function deliveryBalance(vault: Address, blockNumber?: bigint) {
   return getEnvPublicClient(100).readContract({
     address: GNOSIS_WETH,
-    abi: erc20ABI,
+    abi: erc20Abi,
     functionName: "balanceOf",
     args: [vault],
     blockNumber,

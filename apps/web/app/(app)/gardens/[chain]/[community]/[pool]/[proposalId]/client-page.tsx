@@ -10,7 +10,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import { Address, encodeAbiParameters, formatUnits } from "viem";
-import { useAccount, useBalance, useContractRead } from "wagmi";
 import {
   getProposalDataDocument,
   getProposalDataQuery,
@@ -63,8 +62,9 @@ import {
 } from "@/hooks/useSubgraphQuery";
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
 import { useSuperfluidToken } from "@/hooks/useSuperfluidToken";
+import { useAccount, useBalance, useContractRead } from "@/hooks/wagmiV2Compatibility";
 import { superTokenABI } from "@/src/customAbis";
-import { alloABI, cvStrategyABI } from "@/src/generated";
+import { alloAbi, cvStrategyAbi } from "@/src/generated";
 import { PoolTypes, ProposalStatus, Column } from "@/types";
 
 import { useErrorDetails } from "@/utils/getErrorName";
@@ -627,7 +627,7 @@ export default function ClientPage({ params }: ClientPageProps) {
     isFetched: isOnchainMetadataHashFetched,
   } = useContractRead({
     address: proposalData?.strategy?.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "getProposalMetadataPointer",
     args: proposalIdNumber != null ? [proposalIdNumber] : ([0n] as const),
     chainId,
@@ -913,7 +913,7 @@ export default function ClientPage({ params }: ClientPageProps) {
     isError: isErrorDistribute,
   } = useContractWriteWithConfirmations({
     address: data?.allos[0]?.id as Address,
-    abi: alloABI,
+    abi: alloAbi,
     functionName: "distribute",
     contractName: "Allo",
     fallbackErrorMessage: "Error executing proposal, please report a bug.",
@@ -1021,7 +1021,7 @@ export default function ClientPage({ params }: ClientPageProps) {
   const { data: lastRebalanceAtValue, refetch: refetchLastRebalanceAt } =
     useContractRead({
       address: proposalData?.strategy?.id as Address,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       functionName: "lastRebalanceAt",
       chainId,
       enabled: isStreamingType && !!proposalData?.strategy?.id,
@@ -1029,7 +1029,7 @@ export default function ClientPage({ params }: ClientPageProps) {
     } as any);
   const { data: isAuthorizedRebalanceCaller } = useContractRead({
     address: proposalData?.strategy?.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "isAuthorizedRebalanceCaller",
     args: address ? [address] : undefined,
     chainId,
@@ -1068,7 +1068,7 @@ export default function ClientPage({ params }: ClientPageProps) {
   const { write: writeRebalance, isLoading: isRebalanceLoading } =
     useContractWriteWithConfirmations({
       address: proposalData?.strategy?.id as Address,
-      abi: cvStrategyABI,
+      abi: cvStrategyAbi,
       functionName: "rebalance" as any,
       contractName: "CVStrategy",
       fallbackErrorMessage:

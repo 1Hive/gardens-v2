@@ -11,11 +11,11 @@ import {
 } from "@heroicons/react/24/outline";
 // eslint-disable-next-line import/no-extraneous-dependencies
 import sfMeta from "@superfluid-finance/metadata";
-import { erc20ABI } from "@wagmi/core";
 import { trimEnd } from "lodash-es";
 import Image from "next/image";
+import { erc20Abi } from "viem";
+import { Address, TransactionReceipt, encodeFunctionData } from "viem";
 import { formatUnits } from "viem";
-import { Address, useAccount, useBalance } from "wagmi";
 import { CVStrategy } from "#/subgraph/.graphclient";
 import { Button } from "./Button";
 import { DisplayNumber } from "./DisplayNumber";
@@ -31,6 +31,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHandleAllowance } from "@/hooks/useHandleAllowance";
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
+import { useAccount, useBalance } from "@/hooks/wagmiV2Compatibility";
 import { superfluidCFAv1ForwarderAbi } from "@/src/customAbis";
 import { abiWithErrors } from "@/utils/abi";
 import {
@@ -155,7 +156,7 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
   const { writeAsync: writeFundPoolAsync, isLoading: isSendFundsLoading } =
     useContractWriteWithConfirmations({
       address: poolToken.address,
-      abi: abiWithErrors(erc20ABI),
+      abi: abiWithErrors(erc20Abi),
       functionName: "transfer",
       contractName: "ERC20",
       args: [poolAddress as Address, requestedAmountBn],
@@ -226,8 +227,8 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
         requestedAmount: streamExecutionAmountBnScaledUpBn,
         availableSuperTokenBalance:
           forceAllBalanceUsage ?
-            (superToken?.value ?? 0n)
-          : (userSuperTokenAvailableBudgetBn ?? 0n),
+            superToken?.value ?? 0n
+          : userSuperTokenAvailableBudgetBn ?? 0n,
         superTokenDecimals: superToken?.decimals ?? 0,
         underlyingTokenDecimals: poolToken.decimals,
       })
@@ -332,6 +333,22 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
         isUpdate: isUpdatingStream,
       })
     : [];
+  const onUpgradeAndStreamConfirmed = (
+    _receipt: TransactionReceipt,
+    context?: Record<string, string>,
+  ) => {
+    refreshFundingBalances();
+    const nextRate =
+      context?.nextRate ?
+        BigInt(context.nextRate)
+      : (streamRequestedAmountPerSecScaledUpBn as bigint);
+    const previousRate =
+      context?.previousRate ?
+        BigInt(context.previousRate)
+      : currentUserFlowRateBn ?? 0n;
+    setCurrentFlowRateBn((old) => (old ?? 0n) + nextRate - previousRate);
+    setCurrentUserFlowRateBn(nextRate);
+  };
   const {
     write: writeUpgradeAndStream,
     transactionStatus: upgradeAndStreamStatus,
@@ -342,16 +359,8 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
     functionName: "batchCall",
     contractName: "Superfluid Host",
     showNotification: false,
-    onConfirmations: () => {
-      refreshFundingBalances();
-      setCurrentFlowRateBn(
-        (old) =>
-          (old ?? 0n) +
-          (streamRequestedAmountPerSecScaledUpBn as bigint) -
-          (currentUserFlowRateBn ?? 0n),
-      );
-      setCurrentUserFlowRateBn(streamRequestedAmountPerSecScaledUpBn as bigint);
-    },
+    showSuccessNotification: true,
+    onConfirmations: onUpgradeAndStreamConfirmed,
     args: [upgradeAndStreamOperations],
   });
 
@@ -360,13 +369,39 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
     allowanceRequired: wrapAllowanceRequired,
     handleAllowance: handleWrapAllowance,
     resetState: resetWrapAllowanceState,
+    batchTxProps,
+    batchBlocked,
   } = useHandleAllowance(
     accountAddress,
     poolToken,
     superToken?.address as Address,
     effectiveRequestedAmountScaledDownBn as bigint,
     () => writeUpgradeAndStream(),
-    { resetAllowanceIfNeeded: false },
+    {
+      resetAllowanceIfNeeded: false,
+      batch: {
+        intent: `stream-funding:${poolAddress.toLowerCase()}`,
+        transactionLabel: isUpdatingStream ? "Update stream" : "Start stream",
+        action: () =>
+          shouldBatchStreamFunding ?
+            {
+              to: superfluidContracts?.host as Address,
+              data: encodeFunctionData({
+                abi: superfluidHostBatchAbi,
+                functionName: "batchCall",
+                args: [upgradeAndStreamOperations],
+              }),
+            }
+          : undefined,
+        context: () => ({
+          nextRate: (
+            streamRequestedAmountPerSecScaledUpBn as bigint
+          ).toString(),
+          previousRate: (currentUserFlowRateBn ?? 0n).toString(),
+        }),
+        onConfirmed: onUpgradeAndStreamConfirmed,
+      },
+    },
   );
 
   const walletBalanceScaledUpBn =
@@ -518,11 +553,12 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
   };
 
   const streamFundingTransactions =
-    wrapAllowanceRequired === false ?
-      [upgradeAndStreamTx]
+    batchTxProps ? [batchTxProps]
+    : wrapAllowanceRequired === false ? [upgradeAndStreamTx]
     : [wrapAllowanceTx, upgradeAndStreamTx];
 
   const handleStreamFunds = async () => {
+    if (batchBlocked) return;
     resetTxsStatus();
     if (superToken?.sameAsUnderlying) {
       // If super token is the same as underlying token, we can directly stream funds
@@ -547,6 +583,7 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
   };
 
   const handleStreamEdit = async () => {
+    if (batchBlocked) return;
     resetTxsStatus();
     if (superToken?.sameAsUnderlying) {
       // If super token is the same as underlying token, we can directly stream funds

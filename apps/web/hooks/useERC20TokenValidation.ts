@@ -1,7 +1,8 @@
+import { erc20Abi } from "viem";
 /* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 import { useEffect, useMemo, useState } from "react";
 import { Address, isAddress } from "viem";
-import { erc20ABI } from "wagmi";
+
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
 
@@ -52,12 +53,12 @@ export function useERC20Validation({
       const [symbol, decimals] = await Promise.all([
         readClient.readContract({
           address: validAddress,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "symbol",
         }),
         readClient.readContract({
           address: validAddress,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "decimals",
         }),
       ]);

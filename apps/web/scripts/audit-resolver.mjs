@@ -146,6 +146,13 @@ try {
         process.stderr.write(
           `- [${item.severity}] ${item.name} (${item.id}): ${item.title}\n`,
         );
+        item.resolutions
+          ?.filter((resolution) =>
+            ["none", "expired"].includes(resolution.resolution),
+          )
+          .forEach((resolution) => {
+            process.stderr.write(`  ${resolution.path}\n`);
+          });
       });
       resolverExitCode = 1;
     } else {

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { Address, isAddress } from "viem";
-import { useContractRead } from "wagmi";
+import { useContractRead } from "@/hooks/wagmiV2Compatibility";
 import { useFlag } from "./useFlag";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useResolvedChainId } from "@/hooks/useResolvedChainId";

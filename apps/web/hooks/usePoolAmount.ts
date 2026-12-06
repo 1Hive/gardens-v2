@@ -1,8 +1,9 @@
+import { Address } from "viem";
 import { useEffect, useState } from "react";
-import { Address } from "wagmi";
+
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
-import { cvStrategyABI } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 
 export const usePoolAmount = ({
   poolAddress,
@@ -38,7 +39,7 @@ export const usePoolAmount = ({
     const fetchPoolAmount = async () => {
       try {
         const amount = await readClient.readContract({
-          abi: cvStrategyABI,
+          abi: cvStrategyAbi,
           address: poolAddress as Address,
           functionName: "getPoolAmount",
         });

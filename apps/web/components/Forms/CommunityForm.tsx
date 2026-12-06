@@ -1,10 +1,12 @@
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 "use client";
+/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
+
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { erc20Abi } from "viem";
 import {
   Address,
   createPublicClient,
@@ -13,7 +15,6 @@ import {
   parseUnits,
   zeroAddress,
 } from "viem";
-import { erc20ABI, useNetwork } from "wagmi";
 import { getRegistryFactoryDataDocument } from "#/subgraph/.graphclient";
 import { getRegistryFactoryDataQuery } from "#/subgraph/.graphclient";
 import FormAddressInput from "./FormAddressInput";
@@ -33,7 +34,8 @@ import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithC
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useFlag } from "@/hooks/useFlag";
 import { useSubgraphQueryMultiChain } from "@/hooks/useSubgraphQueryMultiChain";
-import { registryFactoryABI } from "@/src/generated";
+import { useNetwork } from "@/hooks/wagmiV2Compatibility";
+import { registryFactoryAbi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { getEventFromReceipt } from "@/utils/contracts";
 import { ipfsJsonUpload } from "@/utils/ipfsUtils";
@@ -246,7 +248,7 @@ export const CommunityForm = () => {
   // Contract write with confirmations
   const { write } = useContractWriteWithConfirmations({
     address: registryFactoryAddr,
-    abi: registryFactoryABI,
+    abi: registryFactoryAbi,
     functionName: "createRegistry",
     contractName: "Registry Factory",
     fallbackErrorMessage: "Error creating community, please report a bug.",
@@ -474,12 +476,12 @@ export const CommunityForm = () => {
       const [symbol, decimals] = await Promise.all([
         selectedChainPublicClient.readContract({
           address: address as `0x${string}`,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "symbol",
         }),
         selectedChainPublicClient.readContract({
           address: address as `0x${string}`,
-          abi: erc20ABI,
+          abi: erc20Abi,
           functionName: "decimals",
         }),
       ]);

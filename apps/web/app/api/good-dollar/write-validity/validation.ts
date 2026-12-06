@@ -7,7 +7,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { chainConfigMap, getConfigByChain } from "@/configs/chains";
-import { goodDollarABI } from "@/src/generated";
+import { goodDollarAbi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { fetchGooddollarWhitelisted } from "@/utils/goodDollar";
 import { getViemChain } from "@/utils/web3";
@@ -121,7 +121,7 @@ export async function validateUserOnChain(
     });
 
     const isAlreadyValid = (await client.readContract({
-      abi: goodDollarABI,
+      abi: goodDollarAbi,
       address: chainConfig.goodDollar,
       functionName: "userValidity",
       args: [user as Address],
@@ -140,7 +140,7 @@ export async function validateUserOnChain(
     }
 
     const hash = await walletClient.writeContract({
-      abi: goodDollarABI,
+      abi: goodDollarAbi,
       address: chainConfig.goodDollar,
       functionName: "validateUser",
       chain,

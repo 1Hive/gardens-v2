@@ -92,7 +92,7 @@ const squidGardensRevenueReceiverABI = parseAbi([
   "function receiveTokenRevenue(bytes32 communityKey, address registryCommunity, address token, uint256 amount)",
 ]);
 
-const erc20ABI = parseAbi([
+const erc20Abi = parseAbi([
   "function approve(address spender, uint256 amount) returns (bool)",
 ]);
 
@@ -611,7 +611,7 @@ const getSquidRoute = async ({
       : [
           {
             callData: encodeFunctionData({
-              abi: erc20ABI,
+              abi: erc20Abi,
               args: [receiver, 0n],
               functionName: "approve",
             }),

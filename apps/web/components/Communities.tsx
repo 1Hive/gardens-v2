@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ChevronUpIcon } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "motion/react";
-import { useAccount } from "wagmi";
 import {
   CVStrategy,
   Maybe,
@@ -13,6 +12,7 @@ import { CommunityCard, CommunityCardSkeleton } from "./CommunityCard";
 import { CommunityFilters } from "./CommunityFilters";
 import { ONE_HIVE_COMMUNITY_ADDRESS } from "@/globals";
 import { useFlag } from "@/hooks/useFlag";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 
 export type LightCommunity = Pick<
   RegistryCommunity,

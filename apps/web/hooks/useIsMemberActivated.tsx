@@ -1,8 +1,9 @@
+import { Address } from "viem";
 import { useEffect, useState } from "react";
-import { useAccount, Address } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { CVStrategy, RegistryCommunity } from "#/subgraph/.graphclient";
 import { useViemClient } from "./useViemClient";
-import { registryCommunityABI } from "@/src/generated";
+import { registryCommunityAbi } from "@/src/generated";
 
 export function useIsMemberActivated(
   strategy: Pick<CVStrategy, "id"> & {
@@ -33,7 +34,7 @@ export function useIsMemberActivated(
     try {
       const isMemberActivedData = await client.readContract({
         address: strategy.registryCommunity.id as Address,
-        abi: registryCommunityABI,
+        abi: registryCommunityAbi,
         functionName: "memberActivatedInStrategies",
         args: [address as Address, strategyAddress],
       });

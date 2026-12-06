@@ -1,6 +1,6 @@
 import { Chain } from "viem";
 import { arbitrumSepolia } from "viem/chains";
-import { useChainId } from "wagmi";
+import { useChainId } from "@/hooks/wagmiV2Compatibility";
 import { useChainFromPath } from "./useChainFromPath";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { getChain } from "@/configs/chains";

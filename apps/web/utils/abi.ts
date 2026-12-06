@@ -7,25 +7,25 @@ import {
   safeABI,
 } from "@/src/customAbis";
 import {
-  alloABI,
-  cvStrategyABI,
-  erc20ABI,
-  passportScorerABI,
-  registryCommunityABI,
-  registryFactoryABI,
+  alloAbi,
+  cvStrategyAbi,
+  erc20Abi,
+  passportScorerAbi,
+  registryCommunityAbi,
+  registryFactoryAbi,
 } from "@/src/generated";
 
 const FuncFilterError = (item: { type: string }) => item.type === "error";
 
 // merge abi errors
 const errorsABI = [
-  ...alloABI.filter(FuncFilterError),
-  ...cvStrategyABI.filter(FuncFilterError),
-  ...registryCommunityABI.filter(FuncFilterError),
-  ...registryFactoryABI.filter(FuncFilterError),
-  ...erc20ABI.filter(FuncFilterError),
+  ...alloAbi.filter(FuncFilterError),
+  ...cvStrategyAbi.filter(FuncFilterError),
+  ...registryCommunityAbi.filter(FuncFilterError),
+  ...registryFactoryAbi.filter(FuncFilterError),
+  ...erc20Abi.filter(FuncFilterError),
   ...safeABI.filter(FuncFilterError),
-  ...passportScorerABI.filter(FuncFilterError),
+  ...passportScorerAbi.filter(FuncFilterError),
   ...superTokenABI.filter(FuncFilterError),
   ...superfluidCFAv1ForwarderAbi.filter(FuncFilterError),
   ...superTokenFactoryAbi.filter(FuncFilterError),

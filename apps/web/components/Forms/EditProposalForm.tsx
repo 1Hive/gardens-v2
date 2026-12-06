@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Address, formatUnits, parseUnits } from "viem";
-import { useContractRead } from "wagmi";
 import { CVProposal, getProposalDataQuery } from "#/subgraph/.graphclient";
 import { FormAddressInput } from "./FormAddressInput";
 import { FormInput } from "./FormInput";
@@ -20,7 +19,8 @@ import { useConvictionRead } from "@/hooks/useConvictionRead";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { MetadataV1 } from "@/hooks/useIpfsFetch";
 import { usePoolToken } from "@/hooks/usePoolToken";
-import { cvStrategyABI } from "@/src/generated";
+import { useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { cvStrategyAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { ipfsJsonUpload } from "@/utils/ipfsUtils";
 import {
@@ -251,7 +251,7 @@ export const EditProposalForm = ({
 
   const { write } = useContractWriteWithConfirmations({
     address: strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     contractName: "CV Strategy",
     functionName: "editProposal",
     fallbackErrorMessage: "Error editing Proposal, please report a bug.",
@@ -282,7 +282,7 @@ export const EditProposalForm = ({
 
   const { data: thresholdFromContract } = useContractRead({
     address: strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     chainId: chainIdFromPath,
     functionName: "calculateThreshold",
     args: [

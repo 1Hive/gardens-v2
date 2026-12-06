@@ -1,7 +1,9 @@
 "use client";
-
 import React, { useEffect } from "react";
-import { Address } from "wagmi";
+import { Address } from "viem";
+
+
+
 import { getPoolDataDocument, getPoolDataQuery } from "#/subgraph/.graphclient";
 import { ProposalForm } from "@/components/Forms";
 import { LoadingSpinner } from "@/components/LoadingSpinner";

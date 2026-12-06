@@ -10,7 +10,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { getConfigByChain } from "@/configs/chains";
 import { initUrqlClient } from "@/providers/urql";
-import { passportScorerABI } from "@/src/generated";
+import { passportScorerAbi } from "@/src/generated";
 import {
   ApiScore,
   fetchPassportScoreRecord,
@@ -131,7 +131,7 @@ const updateScoresOnChain = async (
 
     try {
       const hash = await walletClient.writeContract({
-        abi: passportScorerABI,
+        abi: passportScorerAbi,
         address: CONTRACT_ADDRESS,
         functionName: "addUserScore" as const,
         args: [update.userAddress, BigInt(integerScore)] as const,

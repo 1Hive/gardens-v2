@@ -1,7 +1,8 @@
+import { Address } from "viem";
 import { useCallback, useState } from "react";
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
 import { usePathname } from "next/navigation";
-import { Address, useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { TransactionProps } from "@/components/TransactionModal";
 import { useFlag } from "@/hooks/useFlag";
 import {

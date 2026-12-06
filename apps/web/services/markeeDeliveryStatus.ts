@@ -10,7 +10,7 @@ import {
 import type { MarkeeClaimBridgeStatusResponse } from "./markee";
 import {
   deliveryABI,
-  erc20ABI,
+  erc20Abi,
   GNOSIS_WETH,
   getCommunityDeliveryVault,
   getDeliveryAdapter,
@@ -101,7 +101,7 @@ export async function getMarkeeDeliveryStatus(
     if (getAddress(log.address) !== GNOSIS_WETH) return sum;
     try {
       const event = decodeEventLog({
-        abi: erc20ABI,
+        abi: erc20Abi,
         eventName: "Transfer",
         data: log.data,
         topics: log.topics,
@@ -127,7 +127,7 @@ export async function getMarkeeDeliveryStatus(
       }),
       gnosis.readContract({
         address: GNOSIS_WETH,
-        abi: erc20ABI,
+        abi: erc20Abi,
         functionName: "balanceOf",
         args: [vault],
         blockNumber: receipt.blockNumber,

@@ -5,7 +5,6 @@ import { Addreth } from "addreth/no-wagmi";
 import Image from "next/image";
 import Link from "next/link";
 import { Address, isAddress } from "viem";
-import { useEnsName, useEnsAvatar } from "wagmi";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { isSafeAvatarUrl } from "@/app/api/utils";
 import { newLogo } from "@/assets";
@@ -13,6 +12,7 @@ import { getExplorerUrl } from "@/configs/chains";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 import { usePoolLink } from "@/hooks/usePoolLink";
+import { useEnsName, useEnsAvatar } from "@/hooks/wagmiV2Compatibility";
 import { useTheme } from "@/providers/ThemeProvider";
 import { shortenAddress as shortenAddressFn } from "@/utils/text";
 
