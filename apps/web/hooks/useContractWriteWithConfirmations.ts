@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { submitReferral } from "@divvi/referral-sdk";
 import { toast } from "react-toastify";
-import { Abi, Address, Hex, TransactionReceipt, isAddress } from "viem";
+import {
+  Abi,
+  Address,
+  Hex,
+  TransactionReceipt,
+  isAddress,
+  publicActions,
+} from "viem";
 import {
   useAccount,
   useChainId,
@@ -129,6 +136,11 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
     error?: Error | null;
     status: "idle" | "loading" | "success" | "error";
   }>({ status: "idle" });
+  const [walletReceiptResult, setWalletReceiptResult] = useState<{
+    hash: Hex;
+    receipt?: TransactionReceipt;
+    error?: Error;
+  } | null>(null);
 
   const councilSafeFromFlag = useMemo(() => {
     const queryVal = queryParams?.flag_showAsCouncilSafe;
@@ -419,8 +431,50 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
     confirmations: propsWithChainId.confirmations,
     query: { enabled: transactionHash != null },
   });
+  useEffect(() => {
+    if (!transactionHash || !walletClient || txWaitResult.isSuccess) return;
+
+    let active = true;
+    walletClient
+      .extend(publicActions)
+      .waitForTransactionReceipt({
+        hash: transactionHash,
+        confirmations: propsWithChainId.confirmations,
+        timeout: 120_000,
+      })
+      .then((receipt) => {
+        if (active) setWalletReceiptResult({ hash: transactionHash, receipt });
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setWalletReceiptResult({
+            hash: transactionHash,
+            error: error instanceof Error ? error : new Error(String(error)),
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    transactionHash,
+    walletClient,
+    txWaitResult.isSuccess,
+    propsWithChainId.confirmations,
+  ]);
+  const confirmedReceipt =
+    txWaitResult.data ??
+    (walletReceiptResult?.hash === transactionHash ?
+      walletReceiptResult?.receipt
+    : undefined);
+  const walletReceiptFailed =
+    walletReceiptResult?.hash === transactionHash &&
+    walletReceiptResult?.error != null;
   const transactionError =
-    directWriteResult.error ?? txResult.error ?? txWaitResult.error;
+    directWriteResult.error ??
+    txResult.error ??
+    (confirmedReceipt ? null : txWaitResult.error);
 
   const computedStatus = useMemo(() => {
     if (directWriteResult.status === "loading") {
@@ -448,16 +502,16 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
       return "waiting";
     }
 
+    if (confirmedReceipt) {
+      return "success";
+    }
+
     if (txWaitResult.status === "pending") {
       return "loading";
     }
 
-    if (txWaitResult.status === "success") {
-      return "success";
-    }
-
     if (txWaitResult.status === "error") {
-      return "error";
+      return walletClient && !walletReceiptFailed ? "loading" : "error";
     }
 
     return "waiting";
@@ -469,6 +523,9 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
     txResult.status,
     txResult.variables,
     txWaitResult.status,
+    confirmedReceipt,
+    walletClient,
+    walletReceiptFailed,
   ]);
   const walletApprovalLink = useMemo(
     () =>
@@ -592,7 +649,7 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
   ]);
 
   useEffect(() => {
-    if (txWaitResult.isSuccess && txWaitResult.data) {
+    if (confirmedReceipt) {
       const hash = transactionHash;
       if (hash && notifiedConfirmedHashRef.current === hash) return;
       if (hash) notifiedConfirmedHashRef.current = hash;
@@ -620,9 +677,9 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
           logError(error, { hash }, "track divvi referral");
         }
       }
-      propsWithChainId.onConfirmations?.(txWaitResult.data);
+      propsWithChainId.onConfirmations?.(confirmedReceipt);
     }
-  }, [transactionHash, txResult.isSuccess, txWaitResult.data]);
+  }, [transactionHash, txResult.isSuccess, confirmedReceipt]);
 
   return {
     ...txResult,
@@ -641,7 +698,7 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
     transactionData:
       directWriteResult.data ??
       (txResult.data ? { hash: txResult.data } : undefined),
-    confirmationsStatus: txWaitResult.status,
-    confirmed: !!txWaitResult.isSuccess,
+    confirmationsStatus: confirmedReceipt ? "success" : txWaitResult.status,
+    confirmed: !!confirmedReceipt,
   };
 }
