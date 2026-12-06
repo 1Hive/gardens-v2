@@ -334,6 +334,14 @@ dialog.modal::backdrop {
   display: none;
 }
 
+.Toastify__toast-container {
+  pointer-events: none;
+}
+
+.Toastify__toast {
+  pointer-events: auto;
+}
+
 .animate-spin {
   animation: spin 1s linear infinite;
 }
