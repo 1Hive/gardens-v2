@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useAccount, useNetwork } from "wagmi";
+import { useAccount, useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { useChainFromPath } from "./useChainFromPath";
 
 export interface ConditionObject {

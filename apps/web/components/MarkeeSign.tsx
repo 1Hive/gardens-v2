@@ -7,7 +7,8 @@ import {
   MarkeeModal as SDKModal,
 } from "@markee_team/sdk/react";
 import { useModal } from "connectkit";
-import { useAccount } from "wagmi";
+import type { EIP1193Provider } from "viem";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { useTheme } from "@/providers/ThemeProvider";
 
 // The existing Gardens root For Sale board.
@@ -29,7 +30,7 @@ export default function MarkeeSign() {
   const wallet = useMemo<WalletAdapter>(
     () => ({
       getProvider: async () =>
-        isConnected && connector ? connector.getProvider() : null,
+        isConnected && connector ? (connector.getProvider() as Promise<EIP1193Provider | null>) : null,
     }),
     [connector, isConnected],
   );

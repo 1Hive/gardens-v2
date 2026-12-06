@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { Address, formatUnits, parseAbi } from "viem";
-import { useAccount, useContractWrite } from "wagmi";
 import { TokenGarden } from "#/subgraph/.graphclient";
 import { isProd } from "@/configs/isProd";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
+import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 
 interface FaucetProps {
   token: Pick<TokenGarden, "address" | "decimals" | "symbol">;
@@ -21,10 +22,11 @@ export function TokenGardenFaucet({ token }: FaucetProps) {
   const mintAmount = MINT_AMMOUNT * 10n ** BigInt(token.decimals);
 
   const erc20MintAbi = ["function mint(address to, uint256 amount) public"];
-  const { writeAsync } = useContractWrite({
+  const { writeAsync } = useContractWriteWithConfirmations({
     address: token.address as Address,
     abi: parseAbi(erc20MintAbi),
     functionName: "mint",
+    contractName: "Token faucet",
     chainId: urlChainId,
     account: connectedAccount,
     onSuccess: () => {

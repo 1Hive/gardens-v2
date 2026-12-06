@@ -1,10 +1,11 @@
+import { Address } from "viem";
 import { useState, useEffect, useCallback } from "react";
 import { TransactionReceipt } from "viem";
-import { Address, useAccount } from "wagmi";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { useContractWriteWithConfirmations } from "./useContractWriteWithConfirmations";
 import { TransactionProps } from "@/components/TransactionModal";
 import { usePubSubContext } from "@/contexts/pubsub.context";
-import { registryCommunityABI } from "@/src/generated";
+import { registryCommunityAbi } from "@/src/generated";
 import { abiWithErrors } from "@/utils/abi";
 import { CovenantSignature } from "@/utils/covenantSignatureStorage";
 import { getTxMessage } from "@/utils/transactionMessages";
@@ -18,6 +19,7 @@ export function useHandleRegistration(
   registrationTxProps: TransactionProps;
   handleRegistration: (covenantSig?: CovenantSignature) => void;
   resetState: () => void;
+  onRegistrationConfirmed: (receipt: TransactionReceipt) => void;
 } {
   const [registrationTxProps, setRegistrationTxProps] =
     useState<TransactionProps>(() => ({
@@ -28,21 +30,8 @@ export function useHandleRegistration(
 
   const { address } = useAccount();
   const { publishAfterIndexed } = usePubSubContext();
-
-  const {
-    write: writeRegisterMember,
-    transactionStatus: registerMemberTxStatus,
-    error: registerMemberTxError,
-    transactionData,
-  } = useContractWriteWithConfirmations({
-    address: communityAddress,
-    abi: abiWithErrors(registryCommunityABI),
-    functionName: "stakeAndRegisterMember",
-    args: [""],
-    contractName: "Registry Community",
-    chainId: urlChainId,
-    showNotification: false,
-    onConfirmations: useCallback((receipt: TransactionReceipt) => {
+  const onRegistrationConfirmed = useCallback(
+    (receipt: TransactionReceipt) => {
       publishAfterIndexed(
         receipt,
         {
@@ -65,13 +54,31 @@ export function useHandleRegistration(
           }
         : undefined,
       );
-    }, [
+    },
+    [
       address,
       publishAfterIndexed,
       communityAddress,
       urlChainId,
       registrationStakeAmount,
-    ]),
+    ],
+  );
+
+  const {
+    write: writeRegisterMember,
+    transactionStatus: registerMemberTxStatus,
+    error: registerMemberTxError,
+    transactionData,
+  } = useContractWriteWithConfirmations({
+    address: communityAddress,
+    abi: abiWithErrors(registryCommunityAbi),
+    functionName: "stakeAndRegisterMember",
+    args: [""],
+    contractName: "Registry Community",
+    chainId: urlChainId,
+    showNotification: false,
+    showSuccessNotification: true,
+    onConfirmations: onRegistrationConfirmed,
   });
 
   useEffect(() => {
@@ -104,5 +111,6 @@ export function useHandleRegistration(
     registrationTxProps,
     handleRegistration,
     resetState,
+    onRegistrationConfirmed,
   };
 }

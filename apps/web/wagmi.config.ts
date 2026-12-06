@@ -59,13 +59,7 @@ export default defineConfig({
     },
   ],
   plugins: [
-    actions({
-      watchContractEvent: false,
-      readContract: true,
-      writeContract: true,
-      prepareWriteContract: true,
-      getContract: true,
-    }),
+    actions(),
     // etherscan({
     //   apiKey: process.env.ETHERSCAN_API_KEY!,
     //   chainId: mainnet.id,

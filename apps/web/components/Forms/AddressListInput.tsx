@@ -8,16 +8,16 @@ import {
   PlusIcon,
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
-import { getPublicClient } from "@wagmi/core";
 import { blo } from "blo";
 import {
   RegisterOptions,
   UseFormRegister,
   UseFormSetValue,
 } from "react-hook-form";
-import { Address, ContractFunctionConfig, namehash, zeroAddress } from "viem";
+import { Address, createPublicClient, http, namehash, zeroAddress } from "viem";
+import { mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
-import { mainnet } from "wagmi";
+
 import { FormAddressInput } from "./FormAddressInput";
 import { Button } from "../Button";
 import { InfoWrapper } from "../InfoWrapper";
@@ -92,10 +92,10 @@ export function AddressListInput({
     if (ensAddresses.length) {
       setEnsLoading(true);
 
-      const client = getPublicClient({ chainId: mainnet.id });
-      const ENS_REGISTRY = mainnet.contracts.ensRegistry.address as Address;
+      const client = createPublicClient({ chain: mainnet, transport: http() });
+      const ENS_REGISTRY = "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e" as Address;
 
-      const resolverCalls: ContractFunctionConfig[] = ensAddresses.map(
+      const resolverCalls: any[] = ensAddresses.map(
         ({ name }) => ({
           address: ENS_REGISTRY,
           functionName: "resolver",
@@ -114,9 +114,9 @@ export function AddressListInput({
 
       const resolverResults = await client.multicall({
         contracts: resolverCalls,
-      });
+      }) as any[];
 
-      type AddrMeta = { slot: number; contract: ContractFunctionConfig };
+      type AddrMeta = { slot: number; contract: any };
 
       const addrMeta: AddrMeta[] = resolverResults.flatMap((r, i) => {
         if (r.status !== "success") return [];
@@ -147,7 +147,7 @@ export function AddressListInput({
 
       const addrResults = await client.multicall({
         contracts: addrMeta.map((m) => m.contract),
-      });
+      }) as any[];
 
       await Promise.all(
         addrResults.map(async (res, i) => {

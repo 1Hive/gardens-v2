@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { useForm } from "react-hook-form";
 import { Address, formatUnits, isAddress, parseUnits } from "viem";
-import { useContractRead } from "wagmi";
 import { Button, EthAddress, InfoBox, Modal } from "@/components";
 import { FormAddressInput } from "@/components/Forms/FormAddressInput";
 import { FormCheckBox } from "@/components/Forms/FormCheckBox";
@@ -16,7 +15,8 @@ import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useFlag } from "@/hooks/useFlag";
-import { registryCommunityABI } from "@/src/generated";
+import { useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi } from "@/src/generated";
 import {
   PENDING_COVENANT_IPFS_HASH,
   PENDING_KICK_ENABLED,
@@ -142,44 +142,44 @@ function CommunityEditModal({
 
   const { data: communityFeeData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "communityFee",
     enabled: isOpen,
   });
   const { data: feeReceiverData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "feeReceiver",
     enabled: isOpen,
   });
   const { data: registerStakeAmountData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "registerStakeAmount",
     enabled: isOpen,
   });
   const { data: isKickEnabledData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "isKickEnabled",
     enabled: isOpen,
   });
   const { data: covenantIpfsHashData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "covenantIpfsHash",
     enabled: isOpen,
   });
   const { data: councilSafeData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "councilSafe",
     enabled: isOpen,
   });
   const { data: pendingCommunityParamsData, refetch: refetchPendingParams } =
     useContractRead({
       address: communityAddress,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       functionName: "getPendingCommunityParams",
       enabled: isOpen,
     });
@@ -319,7 +319,7 @@ function CommunityEditModal({
     transactionStatus,
   } = useContractWriteWithConfirmations({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "setCommunityParams",
     onConfirmations: (receipt) => {
@@ -343,7 +343,7 @@ function CommunityEditModal({
     isLoading: isCancelPendingParamsLoading,
   } = useContractWriteWithConfirmations({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     contractName: "Registry Community",
     functionName: "cancelPendingCommunityParams",
     onConfirmations: () => {

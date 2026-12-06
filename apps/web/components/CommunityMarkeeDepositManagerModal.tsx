@@ -4,13 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { getWalletClient } from "@wagmi/core";
 import { Address, formatEther, parseEther } from "viem";
-import {
-  useAccount,
-  useBalance,
-  useNetwork,
-  usePublicClient,
-  useSwitchNetwork,
-} from "wagmi";
 import { Button } from "@/components/Button";
 import { InfoWrapper } from "@/components/InfoWrapper";
 import { LiveFlowingAmount } from "@/components/LiveFlowingAmount";
@@ -18,6 +11,7 @@ import { Modal } from "@/components/Modal";
 import { getExplorerUrl } from "@/configs/chains";
 import { ComputedStatus } from "@/hooks/useContractWriteWithConfirmations";
 import { useTransactionNotification } from "@/hooks/useTransactionNotification";
+import { useConfig, useAccount, useBalance, useNetwork, usePublicClient, useSwitchNetwork } from "@/hooks/wagmiV2Compatibility";
 import { reportClientError } from "@/utils/clientErrorReporter";
 import { logOnce } from "@/utils/log";
 import {
@@ -72,6 +66,7 @@ export function CommunityMarkeeDepositManagerModal({
   streamName,
 }: Props) {
   const { address } = useAccount();
+  const wagmiConfig = useConfig();
   const { chain } = useNetwork();
   const { switchNetworkAsync } = useSwitchNetwork();
   const publicClient = usePublicClient({ chainId });
@@ -208,7 +203,7 @@ export function CommunityMarkeeDepositManagerModal({
       setTransactionAction(action);
       setTransactionStatus("waiting");
       if (chain?.id !== chainId) await switchNetworkAsync?.(chainId);
-      const walletClient = await getWalletClient({ chainId });
+      const walletClient = await getWalletClient(wagmiConfig, { chainId });
       if (walletClient == null)
         throw new Error("Connect your wallet to continue.");
 

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { uniqueId } from "lodash-es";
-import { WriteContractResult } from "wagmi/actions";
+import { Hex } from "viem";
+
+type WriteContractResult = { hash: Hex };
 
 import { useChainFromPath } from "./useChainFromPath";
-import { ComputedStatus } from "./useContractWriteWithConfirmations";
+import type { ComputedStatus } from "./useContractWriteWithConfirmations";
 import { useTransactionNotificationManager } from "@/providers/TransactionNotificationProvider";
 
 type UseTransactionNotificationArgs = {

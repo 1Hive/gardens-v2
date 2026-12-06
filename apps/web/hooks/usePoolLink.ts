@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Address, isAddress } from "viem";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
 import { usePreferredReadClient } from "@/hooks/usePreferredReadClient";
-import { cvStrategyABI } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 
 type CVStrategyCacheEntry =
   | { isCVStrategy: true; registryCommunity: Address }
@@ -136,7 +136,7 @@ export function usePoolLink(address?: string) {
         const registryCommunity = await readClient
           .readContract({
             address: normalizedAddress,
-            abi: cvStrategyABI,
+            abi: cvStrategyAbi,
             functionName: "registryCommunity",
           })
           .catch(() => undefined);

@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Address, formatUnits } from "viem";
-import { useAccount, useContractRead } from "wagmi";
 import { Button, InfoBox, Modal } from "@/components";
 import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useIpfsFetch } from "@/hooks/useIpfsFetch";
-import { registryCommunityABI } from "@/src/generated";
+import { useAccount, useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { registryCommunityAbi } from "@/src/generated";
 import {
   PENDING_COVENANT_IPFS_HASH,
   PENDING_KICK_ENABLED,
@@ -43,32 +43,32 @@ export function PendingCommunityParamsApproval({
 
   const { data: ownerData } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "owner",
   });
   const { data: pendingData, refetch: refetchPending } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "getPendingCommunityParams",
   });
   const { data: registerStakeAmountData, refetch: refetchStake } =
     useContractRead({
       address: communityAddress,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       functionName: "registerStakeAmount",
       enabled: isOpen,
     });
   const { data: isKickEnabledData, refetch: refetchKickEnabled } =
     useContractRead({
       address: communityAddress,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       functionName: "isKickEnabled",
       enabled: isOpen,
     });
   const { data: covenantIpfsHashData, refetch: refetchCovenant } =
     useContractRead({
       address: communityAddress,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       functionName: "covenantIpfsHash",
       enabled: isOpen,
     });
@@ -113,7 +113,7 @@ export function PendingCommunityParamsApproval({
   const { write: approvePending, isLoading: isApproving } =
     useContractWriteWithConfirmations({
       address: communityAddress,
-      abi: registryCommunityABI,
+      abi: registryCommunityAbi,
       contractName: "Registry Community",
       functionName: "approvePendingCommunityParams",
       onConfirmations: (receipt) => {

@@ -1,6 +1,7 @@
+import { PublicClient } from "viem";
 import { useEffect, useMemo, useState } from "react";
 import { createPublicClient, custom } from "viem";
-import { PublicClient, useAccount, useChainId } from "wagmi";
+import { useAccount, useChainId } from "@/hooks/wagmiV2Compatibility";
 import { useResolvedChainId } from "./useResolvedChainId";
 import { getEnvPublicClient } from "@/utils/publicClient";
 

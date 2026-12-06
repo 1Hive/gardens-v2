@@ -1,9 +1,10 @@
 "use client";
 
+
 import React, { useState } from "react";
 import { QuestionMarkCircleIcon } from "@heroicons/react/24/outline";
 import { Dnum } from "dnum";
-import { Address, useAccount } from "wagmi";
+import { Address } from "viem";
 
 import {
   CVStrategy,
@@ -22,6 +23,7 @@ import {
   DataTable,
   InfoWrapper,
 } from "@/components/";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { Column, PointSystems } from "@/types";
 import { calculatePercentageBigInt } from "@/utils/numbers";
 
@@ -241,8 +243,8 @@ const PoolGovernanceDetails: React.FC<{
 }) => {
   const totalPoolActivePoints = BigInt(totalEffectiveActivePoints ?? 0);
   const activeMemberStrategies =
-    membersStrategyData?.memberStrategies.filter(
-      (memberStrategy) => {
+    membersStrategyData?.memberStrategies
+      .filter((memberStrategy) => {
         if (BigInt(memberStrategy.activatedPoints) <= 0n) return false;
         if (currentMemberActivatedStrategy !== false || !currentMemberAddress) {
           return true;
@@ -253,8 +255,12 @@ const PoolGovernanceDetails: React.FC<{
         return (
           memberAddress?.toLowerCase() !== currentMemberAddress.toLowerCase()
         );
-      },
-    ) ?? [];
+      })
+      .sort((left, right) => {
+        const leftPoints = BigInt(left.activatedPoints);
+        const rightPoints = BigInt(right.activatedPoints);
+        return leftPoints > rightPoints ? -1 : leftPoints < rightPoints ? 1 : 0;
+      }) ?? [];
   const columns: MemberColumn[] = [
     {
       header: "Member",

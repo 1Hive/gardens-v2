@@ -8,7 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useModal } from "connectkit";
 import { Address, formatEther, getAddress, isAddress } from "viem";
-import { usePublicClient } from "wagmi";
+import { usePublicClient } from "@/hooks/wagmiV2Compatibility";
 import { fetchMarkeeViews } from "@/utils/markee";
 import {
   MARKEE_SECONDS_IN_MONTH,

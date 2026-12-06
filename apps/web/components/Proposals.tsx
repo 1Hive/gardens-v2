@@ -1,5 +1,6 @@
-/* eslint-disable jsx-a11y/click-events-have-key-events */
 "use client";
+/* eslint-disable jsx-a11y/click-events-have-key-events */
+
 
 import React, {
   Fragment,
@@ -26,8 +27,8 @@ import { CheckIcon } from "@heroicons/react/24/solid";
 
 import Link from "next/link";
 import { Id, toast } from "react-toastify";
+import { Address } from "viem";
 import { parseAbiParameters, encodeAbiParameters, formatUnits } from "viem";
-import { Address, useAccount, useContractRead, usePublicClient } from "wagmi";
 import {
   Allo,
   CVProposal,
@@ -62,7 +63,8 @@ import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { useOnchainProposalStatuses } from "@/hooks/useOnchainProposalStatus";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
-import { alloABI, cvStrategyABI, registryCommunityABI } from "@/src/generated";
+import { useAccount, useContractRead, usePublicClient } from "@/hooks/wagmiV2Compatibility";
+import { alloAbi, cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import { PoolTypes, ProposalStatus } from "@/types";
 import { useErrorDetails } from "@/utils/getErrorName";
 import { getMemberActivationState } from "@/utils/memberActivation";
@@ -330,7 +332,7 @@ export function Proposals({
   // Contract reads
   const { data: communityMemberPower } = useContractRead({
     address: communityAddress,
-    abi: registryCommunityABI,
+    abi: registryCommunityAbi,
     functionName: "memberPowerInStrategy",
     args: [strategy.id as Address, wallet as Address],
     chainId: chainId,
@@ -339,7 +341,7 @@ export function Proposals({
 
   const { data: votingPowerRegistryAddress } = useContractRead({
     address: strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     functionName: "votingPowerRegistry",
     chainId,
     enabled: !!strategy.id,
@@ -668,7 +670,7 @@ export function Proposals({
       Object.values(currentInputs).map(async (input) => {
         const value = await publicClient.readContract({
           address: strategy.id as Address,
-          abi: cvStrategyABI,
+          abi: cvStrategyAbi,
           functionName: "getProposalVoterStake",
           args: [BigInt(input.proposalNumber), wallet as Address],
         });
@@ -738,7 +740,7 @@ export function Proposals({
     isLoading: isAllocateLoading,
   } = useContractWriteWithConfirmations({
     address: alloInfo.id as Address,
-    abi: alloABI,
+    abi: alloAbi,
     functionName: "allocate",
     contractName: "Allo",
     fallbackErrorMessage: "Error allocating points, please report a bug.",

@@ -13,13 +13,6 @@ import {
   parseAbiItem,
   stringToHex,
 } from "viem";
-import {
-  useAccount,
-  useContractRead,
-  useNetwork,
-  usePublicClient,
-  useWalletClient,
-} from "wagmi";
 import communityAdminFacetArtifact from "#/contracts/abis/CommunityAdminFacet.sol/CommunityAdminFacet.json";
 import communityMemberFacetArtifact from "#/contracts/abis/CommunityMemberFacet.sol/CommunityMemberFacet.json";
 import communityPauseFacetArtifact from "#/contracts/abis/CommunityPauseFacet.sol/CommunityPauseFacet.json";
@@ -47,16 +40,17 @@ import { CHAINS, getExplorerUrl } from "@/configs/chains";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
 import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 import { useTransactionNotification } from "@/hooks/useTransactionNotification";
+import { useAccount, useContractRead, useNetwork, usePublicClient, useWalletClient } from "@/hooks/wagmiV2Compatibility";
 import {
-  alloABI,
-  cvStrategyABI,
-  erc20ABI,
-  goodDollarABI,
-  iArbitratorABI,
-  passportScorerABI,
-  registryCommunityABI,
-  registryFactoryABI,
-  safeArbitratorABI,
+  alloAbi,
+  cvStrategyAbi,
+  erc20Abi,
+  goodDollarAbi,
+  iArbitratorAbi,
+  passportScorerAbi,
+  registryCommunityAbi,
+  registryFactoryAbi,
+  safeArbitratorAbi,
 } from "@/src/generated";
 import { shortenAddress } from "@/utils/text";
 
@@ -101,19 +95,19 @@ type SignatureAutocompleteOption = {
 };
 const EMPTY_FACETS: DiamondFacet[] = [];
 const KNOWN_ABI_CATALOG = [
-  { label: "Allo", abi: alloABI },
-  { label: "ERC20", abi: erc20ABI },
-  { label: "GoodDollar", abi: goodDollarABI },
-  { label: "IArbitrator", abi: iArbitratorABI },
-  { label: "PassportScorer", abi: passportScorerABI },
+  { label: "Allo", abi: alloAbi },
+  { label: "ERC20", abi: erc20Abi },
+  { label: "GoodDollar", abi: goodDollarAbi },
+  { label: "IArbitrator", abi: iArbitratorAbi },
+  { label: "PassportScorer", abi: passportScorerAbi },
   { label: "ProxyOwnableUpgrader", abi: proxyOwnableUpgraderArtifact.abi },
   { label: "ProxyOwner", abi: proxyOwnerArtifact.abi },
-  { label: "RegistryFactory", abi: registryFactoryABI },
-  { label: "RegistryCommunity", abi: registryCommunityABI },
-  { label: "SafeArbitrator", abi: safeArbitratorABI },
+  { label: "RegistryFactory", abi: registryFactoryAbi },
+  { label: "RegistryCommunity", abi: registryCommunityAbi },
+  { label: "SafeArbitrator", abi: safeArbitratorAbi },
   { label: "StreamingEscrow", abi: streamingEscrowArtifact.abi },
   { label: "StreamingEscrowFactory", abi: streamingEscrowFactoryArtifact.abi },
-  { label: "CVStrategy", abi: cvStrategyABI },
+  { label: "CVStrategy", abi: cvStrategyAbi },
   { label: "GlobalPauseController", abi: globalPauseControllerArtifact.abi },
 ] as const;
 const KNOWN_FACET_ABI_CATALOG = [
@@ -2141,7 +2135,7 @@ export default function DiamondAdminPage() {
       });
 
       if (mode === "read") {
-        const response = await publicClient.call({
+        const response = await publicClient!.call({
           to: diamondAddress,
           data,
         });
@@ -2187,7 +2181,7 @@ export default function DiamondAdminPage() {
           BigInt(sanitizedValue)
         : 0n;
 
-      await publicClient.call({
+      await publicClient!.call({
         account: connectedAddress,
         to: diamondAddress,
         data,

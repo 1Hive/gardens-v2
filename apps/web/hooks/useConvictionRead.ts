@@ -1,5 +1,6 @@
+import { Address } from "viem";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Address } from "wagmi";
+
 import {
   CVProposal,
   CVStrategy,
@@ -11,7 +12,7 @@ import { useChainFromPath } from "./useChainFromPath";
 import { useHasContractCode } from "./useHasContractCode";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
-import { cvStrategyABI } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { getRemainingBlocksToPassWithThresholdAdjustment } from "@/utils/convictionFormulas";
 import { logOnce } from "@/utils/log";
@@ -78,7 +79,7 @@ export const useConvictionRead = ({
 
   const cvStrategyContract = {
     address: proposalData?.strategy.id as Address,
-    abi: cvStrategyABI,
+    abi: cvStrategyAbi,
     enabled: !!proposalData,
   };
   const { hasContractCode: hasStrategyContractCode } = useHasContractCode({

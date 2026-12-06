@@ -9,9 +9,9 @@ import {
   parseAbi,
   zeroAddress,
 } from "viem";
-import { usePublicClient } from "wagmi";
 import { LiveFlowingAmount } from "@/components/LiveFlowingAmount";
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
+import { usePublicClient } from "@/hooks/wagmiV2Compatibility";
 import { logOnce } from "@/utils/log";
 import {
   CFA_V1_FORWARDER_ADDRESS,
