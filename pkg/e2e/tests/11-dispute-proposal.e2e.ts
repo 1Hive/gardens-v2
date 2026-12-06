@@ -345,6 +345,17 @@ async function ensureWalletConnected(page: any, metamask: MetaMask) {
     }
 
     if (walletState === "disconnected") {
+      // Wagmi can briefly render Connect while restoring a persisted wallet
+      // after reload. Let the connected account settle before opening a new
+      // MetaMask connection flow.
+      const restored = await page
+        .getByTestId("accounts")
+        .waitFor({ state: "visible", timeout: 10000 })
+        .then(() => true)
+        .catch(() => false);
+      if (restored) {
+        return;
+      }
       await connectWallet(page, metamask);
       return;
     }
