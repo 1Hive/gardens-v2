@@ -195,6 +195,7 @@ export const IncreasePower = ({
     functionName: "increasePower",
     args: [stakeDifferenceBn],
     showNotification: false,
+    showSuccessNotification: true,
     fallbackErrorMessage:
       "Error staking governance token, please report a bug.",
     onConfirmations: onIncreasePowerConfirmed,
@@ -298,6 +299,7 @@ export const IncreasePower = ({
       transactionLabel: `Approve ${tokenSymbol}`,
       batch: {
         intent: `increase-power:${communityAddress.toLowerCase()}`,
+        transactionLabel: `Stake ${tokenSymbol} in ${communityName}`,
         action: () => ({
           to: communityAddress as Address,
           data: encodeFunctionData({

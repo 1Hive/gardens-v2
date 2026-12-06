@@ -359,6 +359,7 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
     functionName: "batchCall",
     contractName: "Superfluid Host",
     showNotification: false,
+    showSuccessNotification: true,
     onConfirmations: onUpgradeAndStreamConfirmed,
     args: [upgradeAndStreamOperations],
   });
@@ -380,6 +381,7 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
       resetAllowanceIfNeeded: false,
       batch: {
         intent: `stream-funding:${poolAddress.toLowerCase()}`,
+        transactionLabel: isUpdatingStream ? "Update stream" : "Start stream",
         action: () =>
           shouldBatchStreamFunding ?
             {

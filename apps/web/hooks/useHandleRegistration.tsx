@@ -77,6 +77,7 @@ export function useHandleRegistration(
     contractName: "Registry Community",
     chainId: urlChainId,
     showNotification: false,
+    showSuccessNotification: true,
     onConfirmations: onRegistrationConfirmed,
   });
 

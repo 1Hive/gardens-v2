@@ -608,6 +608,7 @@ function CommunityMarkeePreviewModal({
   const markeeBatch = useAtomicBatch({
     chainId: markeeChainId,
     intent: `markee-stream:${leaderboardAddress?.toLowerCase() ?? "unknown"}`,
+    transactionLabel: "Start stream",
     onConfirmed: (_receipt, context) => {
       if (context?.markee && isAddress(context.markee))
         setActiveStreamMarkee(context.markee);

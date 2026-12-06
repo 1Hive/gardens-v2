@@ -501,6 +501,10 @@ const TopLayerToastContainer = ({ theme }: { theme: "dark" | "light" }) => {
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
+    // Keep the toast container mounted while its portal moves in and out of dialogs.
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    setPortalTarget(target);
     const dialogStack = Array.from(
       document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
     );
@@ -509,7 +513,8 @@ const TopLayerToastContainer = ({ theme }: { theme: "dark" | "light" }) => {
         (dialog) => dialog.open && document.contains(dialog),
       );
       dialogStack.splice(0, dialogStack.length, ...openDialogs);
-      setPortalTarget(openDialogs.at(-1) ?? document.body);
+      const host = openDialogs.at(-1) ?? document.body;
+      if (target.parentElement !== host) host.appendChild(target);
     };
 
     syncPortalTarget();
@@ -536,7 +541,10 @@ const TopLayerToastContainer = ({ theme }: { theme: "dark" | "light" }) => {
       subtree: true,
     });
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      target.remove();
+    };
   }, []);
 
   if (portalTarget == null) return null;

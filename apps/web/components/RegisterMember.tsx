@@ -208,6 +208,7 @@ export function RegisterMember({
     {
       batch: {
         intent: `register:${communityAddress.toLowerCase()}`,
+        transactionLabel: `Join ${communityName}`,
         action: (signature) => ({
           to: communityAddress as Address,
           data: encodeFunctionData({

@@ -5,7 +5,7 @@ import { Hex } from "viem";
 type WriteContractResult = { hash: Hex };
 
 import { useChainFromPath } from "./useChainFromPath";
-import { ComputedStatus } from "./useContractWriteWithConfirmations";
+import type { ComputedStatus } from "./useContractWriteWithConfirmations";
 import { useTransactionNotificationManager } from "@/providers/TransactionNotificationProvider";
 
 type UseTransactionNotificationArgs = {

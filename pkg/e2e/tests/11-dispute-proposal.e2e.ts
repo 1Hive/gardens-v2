@@ -537,8 +537,12 @@ test("should dispute and rule a proposal", async ({
   const submitDisputeButton = getByTestId(page, "btn-submit-dispute-proposal");
   await expect(submitDisputeButton).toBeEnabled({ timeout: 180000 });
   await submitDisputeButton.click();
+  const successToastSeen = page
+    .getByTestId("transaction-success-toast")
+    .waitFor({ state: "visible", timeout: 120000 });
   await confirmTransaction({ metamask, extensionId });
   await page.bringToFront();
+  await successToastSeen;
 
   await waitForProposalStatusOnChain({
     publicClient,

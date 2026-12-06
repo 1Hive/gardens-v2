@@ -31,6 +31,7 @@ export function useHandleAllowance(
     resetAllowanceIfNeeded?: boolean;
     batch?: {
       intent: string;
+      transactionLabel?: string;
       action: (
         signature?: CovenantSignature,
       ) => { to: Address; data: Hex } | undefined;
@@ -70,6 +71,7 @@ export function useHandleAllowance(
   const batch = useAtomicBatch({
     chainId,
     intent: options.batch?.intent ?? "unused-allowance",
+    transactionLabel: options.batch?.transactionLabel,
     onConfirmed: options.batch?.onConfirmed ?? noop,
   });
 

@@ -19,7 +19,7 @@ import {
   getExplorerUrl,
 } from "@/configs/chains";
 import { NOTIFICATION_AUTO_CLOSE_DELAY } from "@/globals";
-import { ComputedStatus } from "@/hooks/useContractWriteWithConfirmations";
+import type { ComputedStatus } from "@/hooks/useContractWriteWithConfirmations";
 import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 
 type TransactionToastPayload = {
@@ -210,6 +210,9 @@ const TransactionToastManager = ({ entries, notify, remove }: ManagerProps) => {
       const content = (
         <TransactionStatusNotification
           status={entry.status as Exclude<ComputedStatus, undefined>}
+          testId={
+            entry.status === "success" ? "transaction-success-toast" : undefined
+          }
           message={notifProps.message}
           contractName={entry.contractName}
           showClickToExplorer={notifProps.showClickToExplorer}

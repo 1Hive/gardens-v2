@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Address, Hex, TransactionReceipt } from "viem";
 import { useAccount, useConfig, usePublicClient, useSendCalls } from "wagmi";
 import { chainConfigMap } from "@/configs/chains";
+import { useTransactionNotificationManager } from "@/providers/TransactionNotificationProvider";
 import { divviDataSuffix, shouldTrackDivvi } from "@/utils/divvi";
 import {
   AtomicCall,
@@ -39,10 +40,12 @@ function writePending(key: string, value: PendingAtomicBatch | undefined) {
 export function useAtomicBatch({
   chainId,
   intent,
+  transactionLabel,
   onConfirmed,
 }: {
   chainId: number | undefined;
   intent: string;
+  transactionLabel?: string;
   onConfirmed: (
     receipt: TransactionReceipt,
     context?: Record<string, string>,
@@ -52,6 +55,7 @@ export function useAtomicBatch({
   const config = useConfig();
   const publicClient = usePublicClient({ chainId });
   const { sendCallsAsync } = useSendCalls();
+  const { notify } = useTransactionNotificationManager();
   const key =
     address && chainId ? atomicBatchKey(chainId, address, intent) : undefined;
   const [pending, setPending] = useState<PendingAtomicBatch | undefined>();
@@ -111,14 +115,26 @@ export function useAtomicBatch({
         if (receipt.status !== "success")
           throw new Error("The final batch call reverted.");
         setTxHash(lastHash);
-        onConfirmedRef.current(receipt, pending.context);
+        notify({
+          toastId: `atomic-batch:${pending.id}`,
+          status: "success",
+          contractName: transactionLabel ?? "Atomic batch",
+          transactionHash: lastHash,
+          chainId: chainId!,
+          watchTransaction: false,
+        });
+        try {
+          onConfirmedRef.current(receipt, pending.context);
+        } catch (callbackError) {
+          console.error("The confirmed batch callback failed", callbackError);
+        }
+        save(undefined);
+        setState("success");
         if (shouldTrackDivvi(chainId)) {
           void submitReferral({ txHash: lastHash, chainId: chainId! }).catch(
             console.error,
           );
         }
-        save(undefined);
-        setState("success");
       } catch (caught) {
         if (!cancelled) {
           setError(
@@ -137,7 +153,16 @@ export function useAtomicBatch({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [pending?.id, key, publicClient, config, chainId, save]);
+  }, [
+    pending?.id,
+    key,
+    publicClient,
+    config,
+    chainId,
+    notify,
+    save,
+    transactionLabel,
+  ]);
 
   const sendIfSupported = useCallback(
     async (

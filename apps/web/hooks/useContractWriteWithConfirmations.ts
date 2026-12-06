@@ -13,6 +13,7 @@ import {
 } from "wagmi";
 import { useChainIdFromPath } from "./useChainIdFromPath";
 import { useTransactionNotification } from "./useTransactionNotification";
+import { useTransactionNotificationManager } from "@/providers/TransactionNotificationProvider";
 import { chainConfigMap } from "@/configs/chains";
 import { divviDataSuffix, shouldTrackDivvi } from "@/utils/divvi";
 import { useCollectQueryParams } from "@/contexts/collectQueryParams.context";
@@ -57,6 +58,7 @@ type WriteProps = WriteOverrides & {
   onConfirmations?: (receipt: TransactionReceipt) => void;
   confirmations?: number;
   showNotification?: boolean;
+  showSuccessNotification?: boolean;
   fallbackErrorMessage?: string;
   onSuccess?: (
     data: WriteContractResult,
@@ -111,6 +113,8 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
   const { connector, address: connectedAddress } = useAccount();
   const reportedTransactionErrorRef = useRef<string | null>(null);
   const reportedResolvedTransactionErrorRef = useRef<string | null>(null);
+  const notifiedConfirmedHashRef = useRef<Hex | null>(null);
+  const { notify } = useTransactionNotificationManager();
   const queryParams = useCollectQueryParams();
   const resolvedChaindId = +(
     props.chainId ??
@@ -486,7 +490,9 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
     transactionStatus: computedStatus,
     transactionError,
     walletApprovalLink,
-    enabled: props.showNotification ?? true, // default to true
+    enabled:
+      (props.showNotification ?? true) ||
+      (props.showSuccessNotification === true && computedStatus === "success"),
     fallbackErrorMessage: props.fallbackErrorMessage,
     contractName: props.contractName,
     chainId: resolvedChaindId,
@@ -588,6 +594,19 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
   useEffect(() => {
     if (txWaitResult.isSuccess && txWaitResult.data) {
       const hash = transactionHash;
+      if (hash && notifiedConfirmedHashRef.current === hash) return;
+      if (hash) notifiedConfirmedHashRef.current = hash;
+      if ((props.showNotification ?? true) || props.showSuccessNotification) {
+        notify({
+          toastId,
+          status: "success",
+          contractName: props.contractName,
+          transactionHash: hash,
+          chainId: resolvedChaindId,
+          confirmations: propsWithChainId.confirmations,
+          watchTransaction: false,
+        });
+      }
       // Referral tracking only for Celo
       if (hash && shouldDivviTrack) {
         try {
