@@ -79,7 +79,7 @@ Useful details:
 ### API Routes and Background Jobs
 
 - Several routes under [app/api](/home/corantin/Documents/GitHub/gardens-v2/apps/web/app/api) are operational jobs, not simple public endpoints.
-- Superfluid, Passport Oracle, rebalance keeper, IPFS, and Ably routes rely on secrets such as `CRON_SECRET`, `PINATA_*`, `NEXT_ABLY_API_KEY`, wallet private keys, and Notion/Farcaster credentials.
+- Superfluid, Passport Oracle, rebalance keeper, IPFS, and realtime routes rely on secrets such as `CRON_SECRET`, `PINATA_*`, `REDIS_URL`, wallet private keys, and Notion/Farcaster credentials.
 - Treat route changes as production-sensitive. Preserve auth checks and avoid logging secrets.
 
 ## Environment and Secrets

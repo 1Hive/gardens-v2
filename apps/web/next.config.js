@@ -131,7 +131,6 @@ module.exports = {
       },
     ],
   },
-  serverExternalPackages: ["ably"],
   // Skip preview source maps to keep compilation within Vercel's standard
   // build memory limit; production retains Sentry source maps.
   productionBrowserSourceMaps: !isPreviewBuild,

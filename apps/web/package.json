@@ -40,9 +40,9 @@
     "@thirdweb-dev/chain-icons": "^1.0.5",
     "@uiw/react-markdown-editor": "^6.1.2",
     "@urql/next": "^1.1.0",
+    "@vercel/functions": "3.12.2",
     "@wagmi/core": "~2.22.1",
     "abitype": "^1.0.5",
-    "ably": "^2.1.0",
     "addreth": "1.2.0",
     "blo": "^1.2.0",
     "classnames": "^2.5.1",
@@ -54,6 +54,7 @@
     "echarts": "^5.4.2",
     "echarts-for-react": "^3.0.2",
     "graphql": "^16.8.1",
+    "ioredis": "5.11.1",
     "lodash-es": "^4.17.23",
     "lokijs": "^1.5.12",
     "motion": "^12.4.7",
@@ -72,7 +73,8 @@
     "urql": "^4.0.6",
     "usehooks-ts": "^3.1.0",
     "viem": "~2.58.8",
-    "wagmi": "~2.19.5"
+    "wagmi": "~2.19.5",
+    "ws": "8.23.1"
   },
   "overrides": {
     "axios": "1.20.0",
@@ -104,6 +106,7 @@
     "@types/node": "^20.0.0",
     "@types/react": "^18.0.22",
     "@types/react-dom": "^18.0.7",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^6.18.0",
     "@typescript-eslint/parser": "6.18.2-alpha.2",
     "@typescript-eslint/typescript-estree": "^6.17.0",
