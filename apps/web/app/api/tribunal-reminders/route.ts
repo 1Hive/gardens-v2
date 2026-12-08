@@ -3,12 +3,12 @@ import { isAddress, type Address } from "viem";
 import { gnosis } from "viem/chains";
 import { chainConfigMap, type ChainData } from "@/configs/chains";
 import { queryByChain } from "@/providers/queryByChain";
+import { getDisplayReadClient } from "@/services/displayReadClient";
 import type {
   TribunalReminder,
   TribunalReminderSnapshot,
 } from "@/services/tribunalReminders";
 import { safeABI } from "@/src/customAbis";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 const QUERY = `
   query TribunalReminders {
@@ -79,7 +79,7 @@ async function readChainReminders(chain: ChainData) {
     ];
   });
   if (!pending.length) return [];
-  const client = getEnvPublicClient(chain.id);
+  const client = getDisplayReadClient(chain.id);
   const safes = [...new Set(pending.map(({ tribunal }) => tribunal))];
   const contracts = safes.map(
     (address) =>

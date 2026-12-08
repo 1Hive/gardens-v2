@@ -96,7 +96,7 @@ export const EthAddress = ({
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events
       <div
         ref={divParentRef}
-        onPointerEnter={requestLookup}
+        onPointerMove={lookupRequested ? undefined : requestLookup}
         onPointerDown={requestLookup}
         onFocus={requestLookup}
         onClick={(e) => {

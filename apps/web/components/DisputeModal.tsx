@@ -108,7 +108,7 @@ export const DisputeModal: FC<Props> = ({
   const [arbitrationCost, setArbitrationCost] = useState<bigint>();
 
   useEffect(() => {
-    if (!arbitrationConfig?.arbitrator) {
+    if (!isModalOpened || !arbitrationConfig?.arbitrator) {
       setArbitrationCost(undefined);
       return;
     }
@@ -144,12 +144,13 @@ export const DisputeModal: FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [arbitrationConfig?.arbitrator, chainId, readClient]);
+  }, [arbitrationConfig?.arbitrator, chainId, isModalOpened, readClient]);
 
-  const { data: disputeCooldown } = useContractRead({
+  const { data: disputeCooldown, isLoading: isCooldownLoading } = useContractRead({
     chainId,
     abi: cvStrategyAbi,
     functionName: "DISPUTE_COOLDOWN_SEC",
+    enabled: isModalOpened,
     address: proposalData.strategy.id as Address,
   });
 
@@ -198,7 +199,7 @@ export const DisputeModal: FC<Props> = ({
     abi: safeABI,
     functionName: "isOwner" as any,
     chainId: Number(chainId),
-    enabled: !!address,
+    enabled: isModalOpened && !!address,
     args: [address as Address],
     onError: () => {
       console.error("Error reading isOwner from Tribunal Safe");
@@ -560,6 +561,7 @@ export const DisputeModal: FC<Props> = ({
                 !isMemberCommunity ||
                 !isEnoughBalance ||
                 totalStake == null ||
+                isCooldownLoading ||
                 isCooldown
               }
               tooltip={tooltipMessage}

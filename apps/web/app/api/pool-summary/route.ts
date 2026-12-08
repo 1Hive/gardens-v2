@@ -2,9 +2,9 @@ import { unstable_cache } from "next/cache";
 import { erc20Abi, isAddress, zeroAddress, type Address } from "viem";
 import { getConfigByChain } from "@/configs/chains";
 import { queryByChain } from "@/providers/queryByChain";
+import { getDisplayReadClient } from "@/services/displayReadClient";
 import { cvStrategyAbi } from "@/src/generated";
 import type { ChainId } from "@/types";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 const getPoolSummary = unstable_cache(
   async (chainId: ChainId, pool: Address) => {
@@ -23,9 +23,10 @@ const getPoolSummary = unstable_cache(
     if (indexed.error != null || indexed.data == null)
       throw new Error("Pool index unavailable");
     const token = indexed.data.cvstrategy?.token;
-    if (token == null || !isAddress(token) || token === zeroAddress) return null;
+    if (token == null || !isAddress(token) || token === zeroAddress)
+      return null;
 
-    const client = getEnvPublicClient(Number(chainId));
+    const client = getDisplayReadClient(Number(chainId));
     const contracts = [
       { address: pool, abi: cvStrategyAbi, functionName: "getPoolAmount" },
       { address: token, abi: erc20Abi, functionName: "name" },

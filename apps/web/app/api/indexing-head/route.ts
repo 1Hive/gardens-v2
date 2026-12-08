@@ -1,11 +1,11 @@
 import { unstable_cache } from "next/cache";
 import { getConfigByChain } from "@/configs/chains";
+import { getDisplayReadClient } from "@/services/displayReadClient";
 import type { ChainId } from "@/types";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 const readHead = unstable_cache(
   async (chainId: number) =>
-    (await getEnvPublicClient(chainId).getBlockNumber()).toString(),
+    (await getDisplayReadClient(chainId).getBlockNumber()).toString(),
   ["indexing-head-v1"],
   { revalidate: 20 },
 );

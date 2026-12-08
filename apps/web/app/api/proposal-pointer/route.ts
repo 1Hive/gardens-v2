@@ -2,9 +2,9 @@ import { unstable_cache } from "next/cache";
 import { isAddress, type Address } from "viem";
 import { getConfigByChain } from "@/configs/chains";
 import { queryByChain } from "@/providers/queryByChain";
+import { getDisplayReadClient } from "@/services/displayReadClient";
 import { cvStrategyAbi } from "@/src/generated";
 import type { ChainId } from "@/types";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 const readPointer = unstable_cache(
   async (chainId: ChainId, pool: Address, number: string) => {
@@ -23,7 +23,7 @@ const readPointer = unstable_cache(
     if (!indexed.data.cvproposal) return null;
     if (indexed.data.cvproposal.metadataHash)
       return indexed.data.cvproposal.metadataHash;
-    return getEnvPublicClient(Number(chainId)).readContract({
+    return getDisplayReadClient(Number(chainId)).readContract({
       address: pool,
       abi: cvStrategyAbi,
       functionName: "getProposalMetadataPointer",
