@@ -1,5 +1,5 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Address } from "viem";
-import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   CVProposal,
@@ -12,7 +12,7 @@ import { useChainFromPath } from "./useChainFromPath";
 import { useHasContractCode } from "./useHasContractCode";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 import { useResolvedChainId } from "./useResolvedChainId";
-import { cvStrategyAbi } from "@/src/generated";
+import { subscribePoolConviction } from "@/services/poolConvictionReads";
 import { PoolTypes } from "@/types";
 import { getRemainingBlocksToPassWithThresholdAdjustment } from "@/utils/convictionFormulas";
 import { logOnce } from "@/utils/log";
@@ -77,18 +77,14 @@ export const useConvictionRead = ({
     useState<unknown>();
   const [thresholdReadError, setThresholdReadError] = useState<unknown>();
 
-  const cvStrategyContract = {
-    address: proposalData?.strategy.id as Address,
-    abi: cvStrategyAbi,
-    enabled: !!proposalData,
-  };
   const { hasContractCode: hasStrategyContractCode } = useHasContractCode({
     address: proposalData?.strategy.id,
     chainId: resolvedChainId,
     enabled: enabled && !!proposalData?.strategy.id && resolvedChainId != null,
   });
+  const strategyAddress = proposalData?.strategy.id as Address | undefined;
   const shouldReadConviction =
-    enabled && !!proposalData && hasStrategyContractCode;
+    enabled && !!strategyAddress && hasStrategyContractCode;
 
   if (enabled && proposalData?.strategy.id && resolvedChainId != null) {
     logOnce("debug", "[useConvictionRead] read inputs", {
@@ -106,125 +102,96 @@ export const useConvictionRead = ({
   const poolType = PoolTypes[strategyConfig?.proposalType];
   const shouldReadThreshold = shouldReadConviction && poolType !== "signaling";
 
-  const readConvictionData = useCallback(async () => {
-    if (!shouldReadConviction || !readClient || !cvStrategyContract.address) {
-      setUpdatedConviction(undefined);
-      setUpdatedStakedAmount(undefined);
-      setUpdatedTotalPointsActivated(undefined);
-      setProposalThreshold(undefined);
-      setStableThreshold(undefined);
+  const refreshRef = useRef<() => void>();
+
+  useEffect(() => {
+    setUpdatedConviction(undefined);
+    setUpdatedStakedAmount(undefined);
+    setUpdatedTotalPointsActivated(undefined);
+    setProposalThreshold(undefined);
+    setStableThreshold(undefined);
+    setErrorConviction(undefined);
+    setErrorStakedAmount(undefined);
+    setErrorTotalPointsActivated(undefined);
+    setThresholdReadError(undefined);
+
+    if (
+      !shouldReadConviction ||
+      !strategyAddress ||
+      resolvedChainId == null
+    ) {
       return;
     }
 
-    const [
-      convictionResult,
-      proposalResult,
-      totalPointsActivatedResult,
-      stableThresholdResult,
-    ] = await Promise.allSettled([
-      readClient.readContract({
-        ...cvStrategyContract,
-        functionName: "calculateProposalConviction",
-        args: [proposalNumber],
-      }),
-      readClient.readContract({
-        ...cvStrategyContract,
-        functionName: "getProposal",
-        args: [proposalNumber],
-      }),
-      readClient.readContract({
-        ...cvStrategyContract,
-        functionName: "totalPointsActivated",
-      }),
-      shouldReadThreshold ?
-        readClient.readContract({
-          ...cvStrategyContract,
-          functionName: "calculateThreshold",
-          args: [requestedAmount],
-        })
-      : Promise.resolve(undefined),
-    ]);
+    const subscription = subscribePoolConviction(
+      resolvedChainId,
+      strategyAddress,
+      {
+        client: readClient,
+        proposalNumber,
+        requestedAmount,
+        readThreshold: shouldReadThreshold,
+        onResults({
+          conviction,
+          proposal,
+          totalPoints,
+          stableThreshold: stable,
+        }) {
+          setUpdatedConviction(
+            conviction.status === "success" ?
+              (conviction.result as bigint)
+            : undefined,
+          );
+          setErrorConviction(
+            conviction.status === "failure" ? conviction.error : undefined,
+          );
 
-    if (convictionResult.status === "fulfilled") {
-      setUpdatedConviction(convictionResult.value as bigint);
-      setErrorConviction(undefined);
-    } else {
-      setUpdatedConviction(undefined);
-      setErrorConviction(convictionResult.reason);
-    }
+          const result =
+            proposal.status === "success" ?
+              (proposal.result as ProposalContractResult)
+            : undefined;
+          setUpdatedStakedAmount(result?.[4]);
+          setProposalThreshold(shouldReadThreshold ? result?.[8] : undefined);
+          setErrorStakedAmount(
+            proposal.status === "failure" ? proposal.error : undefined,
+          );
+          setThresholdReadError(
+            shouldReadThreshold && proposal.status === "failure" ?
+              proposal.error
+            : undefined,
+          );
 
-    if (proposalResult.status === "fulfilled") {
-      const proposal = proposalResult.value as ProposalContractResult;
-      const [, , , , stakedAmount, , , , threshold] = proposal;
-      setUpdatedStakedAmount(stakedAmount);
-      setErrorStakedAmount(undefined);
+          setUpdatedTotalPointsActivated(
+            totalPoints.status === "success" ?
+              (totalPoints.result as bigint)
+            : undefined,
+          );
+          setErrorTotalPointsActivated(
+            totalPoints.status === "failure" ? totalPoints.error : undefined,
+          );
+          setStableThreshold(
+            stable?.status === "success" ?
+              (stable.result as bigint)
+            : undefined,
+          );
+        },
+      },
+    );
+    refreshRef.current = subscription.refresh;
 
-      if (shouldReadThreshold) {
-        setProposalThreshold(threshold);
-        setThresholdReadError(undefined);
-      } else {
-        setProposalThreshold(undefined);
-        setThresholdReadError(undefined);
-      }
-    } else {
-      setUpdatedStakedAmount(undefined);
-      setProposalThreshold(undefined);
-      setErrorStakedAmount(proposalResult.reason);
-      setThresholdReadError(
-        shouldReadThreshold ? proposalResult.reason : undefined,
-      );
-    }
-
-    if (totalPointsActivatedResult.status === "fulfilled") {
-      setUpdatedTotalPointsActivated(
-        totalPointsActivatedResult.value as bigint,
-      );
-      setErrorTotalPointsActivated(undefined);
-    } else {
-      setUpdatedTotalPointsActivated(undefined);
-      setErrorTotalPointsActivated(totalPointsActivatedResult.reason);
-    }
-
-    if (shouldReadThreshold && stableThresholdResult.status === "fulfilled") {
-      setStableThreshold(stableThresholdResult.value as bigint);
-    } else {
-      setStableThreshold(undefined);
-    }
+    return () => {
+      refreshRef.current = undefined;
+      subscription.unsubscribe();
+    };
   }, [
-    cvStrategyContract.address,
     proposalNumber,
     readClient,
     requestedAmount,
+    resolvedChainId,
     shouldReadConviction,
     shouldReadThreshold,
+    strategyAddress,
   ]);
-
-  useEffect(() => {
-    if (!shouldReadConviction || !readClient) {
-      setUpdatedConviction(undefined);
-      setUpdatedStakedAmount(undefined);
-      setUpdatedTotalPointsActivated(undefined);
-      setProposalThreshold(undefined);
-      setStableThreshold(undefined);
-      setErrorConviction(undefined);
-      setErrorStakedAmount(undefined);
-      setErrorTotalPointsActivated(undefined);
-      setThresholdReadError(undefined);
-      return;
-    }
-
-    void readConvictionData();
-
-    const unwatch = readClient.watchBlockNumber({
-      onBlockNumber: () => {
-        void readConvictionData();
-      },
-    });
-
-    return () => {
-      unwatch();
-    };
-  }, [readClient, readConvictionData, shouldReadConviction]);
 
   if (errorConviction) {
     logOnce("error", "Error reading conviction", errorConviction);
@@ -417,7 +384,7 @@ export const useConvictionRead = ({
         updatedConviction: resolvedConviction,
         timeToPass,
         triggerConvictionRefetch: () => {
-          void readConvictionData();
+          refreshRef.current?.();
         },
       }
     : {
