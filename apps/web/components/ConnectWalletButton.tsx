@@ -1,6 +1,5 @@
 "use client";
 
-
 import React, {
   Fragment,
   useCallback,
@@ -36,7 +35,14 @@ import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 import { useHasContractCode } from "@/hooks/useHasContractCode";
 import { useOwnerOfNFT } from "@/hooks/useOwnerOfNFT";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
-import { useAccount, useBalance, useDisconnect, useEnsAvatar, useEnsName, useNetwork } from "@/hooks/wagmiV2Compatibility";
+import {
+  useAccount,
+  useBalance,
+  useDisconnect,
+  useEnsAvatar,
+  useEnsName,
+  useNetwork,
+} from "@/hooks/wagmiV2Compatibility";
 import { formatAddress } from "@/utils/formatAddress";
 import {
   clearWalletConnectSessionStorage,
@@ -348,18 +354,24 @@ export function ConnectWallet() {
       hasGardenTokenContract,
   });
 
+  const [requestedEnsAddress, setRequestedEnsAddress] = useState<Address>();
+  const ensRequested =
+    account.address != null && requestedEnsAddress === account.address;
+  const requestEns = () => setRequestedEnsAddress(account.address);
   const { data: ensName } = useEnsName({
     address: account?.address as Address,
-    enabled: isAddress(account?.address ?? ""),
+    enabled: ensRequested && isAddress(account?.address ?? ""),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: 300_000,
+    staleTime: 300_000,
   });
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
-    enabled: Boolean(ensName),
+    enabled: ensRequested && Boolean(ensName),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: 300_000,
+    staleTime: 300_000,
   });
 
   const handleOpenConnectModal = useCallback(() => {
@@ -394,7 +406,11 @@ export function ConnectWallet() {
     <Menu as="div" className="flex gap-2 relative">
       {({ open }) => (
         <>
-          <Menu.Button>
+          <Menu.Button
+            onPointerEnter={requestEns}
+            onPointerDown={requestEns}
+            onFocus={requestEns}
+          >
             <div
               className={`flex w-fit cursor-pointer items-center gap-4 rounded-2xl pl-4 py-2 hover:opacity-85 pr-2 
                              ${cn({ "bg-danger-soft dark:bg-danger-soft-dark": urlChainId != null && urlChainId !== chain.id }, { "bg-primary": urlChainId == null || urlChainId === chain.id })}      

@@ -45,13 +45,23 @@ export const EthAddress = ({
 }: EthAddressProps) => {
   const divParentRef = React.useRef<HTMLDivElement>(null);
   const chain = useChainFromPath();
-  const poolHref = usePoolLink(address);
+  const lookupKey =
+    address ? `${chain?.id}:${address.toLowerCase()}` : undefined;
+  const [requestedLookup, setRequestedLookup] = React.useState<string>();
+  const lookupRequested = lookupKey != null && lookupKey === requestedLookup;
+  const requestLookup = () => setRequestedLookup(lookupKey);
+  const poolHref = usePoolLink(
+    lookupRequested && icon !== false ? address : undefined,
+  );
   const { explorerPreference } = useExplorerPreference();
   const { resolvedTheme } = useTheme();
   const explorerUrl = getExplorerUrl(chain?.id, explorerPreference);
   const { data: ensName } = useEnsName({
     address: address as Address,
-    enabled: isAddress(address ?? ""),
+    enabled:
+      lookupRequested &&
+      (label == null || icon !== false) &&
+      isAddress(address ?? ""),
     chainId: 1,
     cacheTime: ENS_CACHE_MS,
     staleTime: ENS_CACHE_MS,
@@ -59,7 +69,7 @@ export const EthAddress = ({
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
-    enabled: Boolean(ensName),
+    enabled: lookupRequested && icon !== false && Boolean(ensName),
     chainId: 1,
     cacheTime: ENS_CACHE_MS,
     staleTime: ENS_CACHE_MS,
@@ -86,6 +96,9 @@ export const EthAddress = ({
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events
       <div
         ref={divParentRef}
+        onPointerEnter={requestLookup}
+        onPointerDown={requestLookup}
+        onFocus={requestLookup}
         onClick={(e) => {
           // check if ancestors has a form element
           const formElement = divParentRef.current?.closest("form");
