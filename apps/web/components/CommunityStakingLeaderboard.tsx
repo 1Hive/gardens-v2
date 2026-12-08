@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { TrophyIcon } from "@heroicons/react/24/outline";
-import { GetTokenReturnType } from "@wagmi/core";
 import { Address } from "viem";
 import { Button, DataTable, DisplayNumber, EthAddress } from "@/components";
 import { usePubSubContext } from "@/contexts/pubsub.context";
@@ -26,7 +25,7 @@ type MemberColumn = Column<MembersStaked>;
 
 type Props = {
   membersStaked: MembersStaked[] | undefined;
-  tokenGarden: GetTokenReturnType & { symbol: string };
+  tokenGarden: { decimals: number; symbol: string };
   communityName: string;
   communityStakedTokens: number | bigint;
   communityAddress: Address;
