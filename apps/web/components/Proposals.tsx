@@ -985,11 +985,11 @@ export function Proposals({
             (details.result as readonly bigint[])
           : undefined;
         const activePoints =
-          totalPoints.status === "success" ?
+          totalPoints?.status === "success" ?
             (totalPoints.result as bigint)
           : effectiveTotalActivePoints;
         const maxSupply =
-          totalPoints.status === "success" && decay < precision ?
+          totalPoints?.status === "success" && decay < precision ?
             (activePoints * precision) / (precision - decay)
           : BigInt(proposal.strategy.maxCVSupply);
         return [

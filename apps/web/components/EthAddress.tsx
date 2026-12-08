@@ -27,6 +27,8 @@ type EthAddressProps = {
   explorer?: "explorer" | "louper";
 };
 
+const ENS_CACHE_MS = 5 * 60_000;
+
 //TODO: handle theme change by create a theme object and pass it to Addre
 
 //docs: https://github.com/bpierre/addreth?tab=readme-ov-file
@@ -51,14 +53,16 @@ export const EthAddress = ({
     address: address as Address,
     enabled: isAddress(address ?? ""),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: ENS_CACHE_MS,
+    staleTime: ENS_CACHE_MS,
   });
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
     enabled: Boolean(ensName),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: ENS_CACHE_MS,
+    staleTime: ENS_CACHE_MS,
   });
 
   const showCVStrategyLink = poolHref != null && icon !== false;

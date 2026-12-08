@@ -35,8 +35,11 @@ export const usePoolAmount = ({
     }
 
     let cancelled = false;
+    let lastReadAt = 0;
+    const refreshInterval = 60_000;
 
     const fetchPoolAmount = async () => {
+      lastReadAt = Date.now();
       try {
         const amount = await readClient.readContract({
           abi: cvStrategyAbi,
@@ -67,13 +70,27 @@ export const usePoolAmount = ({
       };
     }
 
-    const intervalId = window.setInterval(() => {
-      void fetchPoolAmount();
-    }, 60_000);
+    const refreshIfVisibleAndStale = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastReadAt >= refreshInterval
+      ) {
+        void fetchPoolAmount();
+      }
+    };
+    const intervalId = window.setInterval(
+      refreshIfVisibleAndStale,
+      refreshInterval,
+    );
+    document.addEventListener("visibilitychange", refreshIfVisibleAndStale);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
+      document.removeEventListener(
+        "visibilitychange",
+        refreshIfVisibleAndStale,
+      );
     };
   }, [
     enabled,

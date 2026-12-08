@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import type { PoolConvictionSnapshot } from "./poolConvictionSnapshot";
 import type { ChangeEventPayload } from "@/contexts/pubsub.context";
-import { projectConviction } from "@/utils/projectConviction";
+import { projectConviction } from "../utils/projectConviction";
 
 const RECONCILE_MS = 30_000;
 const MAX_PROJECT_SECONDS = 120;

@@ -1,5 +1,5 @@
 import { Address, PublicClient } from "viem";
-import { cvStrategyAbi } from "@/src/generated";
+import { cvStrategyAbi } from "../src/generated";
 
 type ReadResult =
   | { status: "success"; result: unknown }
@@ -8,7 +8,7 @@ type ReadResult =
 type ConvictionResults = {
   conviction: ReadResult;
   proposal: ReadResult;
-  totalPoints: ReadResult;
+  totalPoints?: ReadResult;
   stableThreshold?: ReadResult;
 };
 
@@ -26,7 +26,7 @@ export async function readPoolConvictions(
 ): Promise<ConvictionResults[]> {
   if (!batch.length) return [];
   const pool = { address, abi: cvStrategyAbi } as const;
-  const contracts = [{ ...pool, functionName: "totalPointsActivated" }] as {
+  const contracts: {
     address: Address;
     abi: typeof cvStrategyAbi;
     functionName:
@@ -35,7 +35,10 @@ export async function readPoolConvictions(
       | "getProposal"
       | "calculateThreshold";
     args?: readonly [bigint];
-  }[];
+  }[] = [];
+  if (readCurrentConviction) {
+    contracts.push({ ...pool, functionName: "totalPointsActivated" });
+  }
   const proposals = new Map<
     bigint,
     { proposal: number; conviction?: number }
@@ -102,7 +105,7 @@ export async function readPoolConvictions(
           { status: "success", result: undefined }
         : results[entry.conviction],
       proposal: results[entry.proposal],
-      totalPoints: results[0],
+      totalPoints: readCurrentConviction ? results[0] : undefined,
       stableThreshold:
         listener.readThreshold && thresholdIndex != null ?
           results[thresholdIndex]
