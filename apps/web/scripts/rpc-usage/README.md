@@ -21,8 +21,9 @@ usage inputs local.
 Run `node --env-file=.env scripts/rpc-usage/live.mjs` from `apps/web` with
 `ALCHEMY_ACCESS_KEY` in the server-side environment. The report shows actual
 month-to-date usage, the projected month end, and the latest 24 hours extrapolated
-to a full month. The current billing period is independent of the fresh-month
-test. GitHub Actions runs the same report from `main` when the repository's
+to a full month. The live job succeeds when it can retrieve and validate the
+usage data. The 36M CU check runs only for the fresh-month projection.
+GitHub Actions runs the live report from `main` when the repository's
 `ALCHEMY_ACCESS_KEY` secret is configured.
 
 Run `pnpm test:rpc:forecast` for the offline calculation regressions. The web

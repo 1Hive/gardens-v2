@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  fetchAlchemyUsage,
-  forecastAlchemyUsage,
-  HOUR,
-  MONTHLY_LIMIT_CU,
-} from "./forecast.mjs";
+import { fetchAlchemyUsage, forecastAlchemyUsage, HOUR } from "./forecast.mjs";
 
 const start = Date.UTC(2026, 11, 1);
 const end = Date.UTC(2027, 0, 1);
@@ -51,14 +46,15 @@ test("uses the highest observed hourly rate and reports the separate 24-hour run
     Math.ceil(500_000 + (7000 * (end - observed)) / HOUR),
   );
   assert.equal(forecast.recentFullMonthRunRateCU, 7000 * 744);
-  assert.equal(forecast.status, "passed");
+  assert.equal(forecast.status, "reported");
 });
 
-test("an exhausted monthly budget can never pass or be offset by unused future hours", () => {
-  const forecast = forecastAlchemyUsage(fixture(MONTHLY_LIMIT_CU), observed);
-  assert.equal(forecast.alreadyOverLimit, true);
-  assert.equal(forecast.status, "over-limit");
-  assert.ok(forecast.projectedMonthEndCU >= MONTHLY_LIMIT_CU);
+test("reports high live usage without applying a budget check", () => {
+  const forecast = forecastAlchemyUsage(fixture(50_000_000), observed);
+  assert.equal(forecast.status, "reported");
+  assert.equal(forecast.usedCU, 50_000_000);
+  assert.ok(forecast.projectedMonthEndCU >= forecast.usedCU);
+  assert.equal(Object.hasOwn(forecast, "thresholdCU"), false);
 });
 
 test("rejects stale, filtered, partial, duplicate, and USD-valued data", () => {

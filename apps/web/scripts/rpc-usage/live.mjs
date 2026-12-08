@@ -26,14 +26,13 @@ const summary = [
 if (report.status !== "unavailable") {
   summary.push(
     "",
-    "| Actual used | Projected month end | Full month at last 24h rate | Target |",
-    "| ---: | ---: | ---: | ---: |",
+    "| Actual used | Projected month end | Full month at last 24h rate |",
+    "| ---: | ---: | ---: |",
     "| " +
       [
         report.usedCU,
         report.projectedMonthEndCU,
         report.recentFullMonthRunRateCU,
-        report.thresholdCU,
       ]
         .map((value) => value.toLocaleString("en-US") + " CU")
         .join(" | ") +

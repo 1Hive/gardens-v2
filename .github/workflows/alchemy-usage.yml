@@ -1,4 +1,4 @@
-name: Alchemy account budget
+name: Alchemy live usage
 
 on:
   schedule:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  account-budget:
+  live-usage:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

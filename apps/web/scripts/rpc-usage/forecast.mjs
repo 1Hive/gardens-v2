@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-export const MONTHLY_LIMIT_CU = 36_000_000;
 export const HOUR = 3_600_000;
 const PRODUCT = "SUPERNODE_CU";
 const UNIT = "ALCHEMY_COMPUTE_UNIT";
@@ -135,7 +134,7 @@ export function forecastAlchemyUsage({ summary, hourly }, now = Date.now()) {
   );
 
   return {
-    status: projectedMonthEndCU < MONTHLY_LIMIT_CU ? "passed" : "over-limit",
+    status: "reported",
     source: "alchemy-admin-api",
     scope: "all-apps",
     asOf: new Date(observed).toISOString(),
@@ -148,8 +147,5 @@ export function forecastAlchemyUsage({ summary, hourly }, now = Date.now()) {
     recentFullMonthRunRateCU: Math.ceil(
       ratesCUPerHour.last24Hours * billingPeriodHours,
     ),
-    thresholdCU: MONTHLY_LIMIT_CU,
-    headroomCU: MONTHLY_LIMIT_CU - projectedMonthEndCU,
-    alreadyOverLimit: usedCU >= MONTHLY_LIMIT_CU,
   };
 }

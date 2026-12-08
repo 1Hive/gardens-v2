@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { MONTHLY_LIMIT_CU } from "./forecast.mjs";
 
 // https://www.alchemy.com/docs/reference/compute-unit-costs
 const COST_CU = { eth_blockNumber: 10, eth_call: 26, eth_getCode: 20 };
 const DAYS = 31;
+const MONTHLY_LIMIT_CU = 36_000_000;
 
 function cuForTrace(calls) {
   return Object.entries(calls).reduce((total, [method, count]) => {
