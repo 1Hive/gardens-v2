@@ -32,31 +32,45 @@ const readOwners = unstable_cache(
     const safe =
       indexedSafe != null && isAddress(indexedSafe) ? indexedSafe : null;
     const client = getDisplayReadClient(Number(chainId));
-    const [owner, pending, owners] = await Promise.all([
-      client
-        .readContract({
-          address: community,
-          abi: registryCommunityAbi,
-          functionName: "owner",
-        })
-        .catch(() => undefined),
-      client
-        .readContract({
-          address: community,
-          abi: registryCommunityAbi,
-          functionName: "getPendingCommunityParams",
-        })
-        .catch(() => undefined),
-      safe ?
-        client
-          .readContract({
-            address: safe,
-            abi: safeABI,
-            functionName: "getOwners",
+    const ownerCall = {
+      address: community,
+      abi: registryCommunityAbi,
+      functionName: "owner",
+    } as const;
+    const pendingCall = {
+      address: community,
+      abi: registryCommunityAbi,
+      functionName: "getPendingCommunityParams",
+    } as const;
+    const safeCall = {
+      address: safe ?? community,
+      abi: safeABI,
+      functionName: "getOwners",
+    } as const;
+    const [owner, pending, owners] =
+      client.chain?.contracts?.multicall3 && safe ?
+        await client
+          .multicall({
+            contracts: [ownerCall, pendingCall, safeCall],
+            allowFailure: true,
           })
-          .catch(() => [])
-      : [],
-    ]);
+          .then(
+            ([ownerResult, pendingResult, safeResult]) =>
+              [
+                ownerResult.status === "success" ?
+                  ownerResult.result
+                : undefined,
+                pendingResult.status === "success" ?
+                  pendingResult.result
+                : undefined,
+                safeResult.status === "success" ? safeResult.result : [],
+              ] as const,
+          )
+      : await Promise.all([
+          client.readContract(ownerCall).catch(() => undefined),
+          client.readContract(pendingCall).catch(() => undefined),
+          safe ? client.readContract(safeCall).catch(() => []) : [],
+        ]);
     return {
       safe,
       owners,
@@ -64,10 +78,10 @@ const readOwners = unstable_cache(
       pending:
         pending == null ? null : (
           {
-            fields: Number(pending[0]),
-            registerStakeAmount: pending[1].toString(),
-            isKickEnabled: pending[2],
-            covenantIpfsHash: pending[3],
+            fields: Number(pending.fields),
+            registerStakeAmount: pending.registerStakeAmount.toString(),
+            isKickEnabled: pending.isKickEnabled,
+            covenantIpfsHash: pending.covenantIpfsHash,
           }
         ),
     };
