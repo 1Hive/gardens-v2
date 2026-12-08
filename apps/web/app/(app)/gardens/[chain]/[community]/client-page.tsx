@@ -9,7 +9,6 @@ import {
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { CheckIcon } from "@heroicons/react/24/solid";
-import { GetTokenReturnType } from "@wagmi/core";
 
 import { Dnum, multiply } from "dnum";
 import Image from "next/image";
@@ -158,21 +157,32 @@ export default function ClientPage({
 
   const registryCommunity = result?.registryCommunity;
   const isAwaitingNewCommunityIndexing = isNewCommunity && !registryCommunity;
-  const tokenAddress = registryCommunity?.garden?.id;
+  const indexedTokenGarden = registryCommunity?.garden;
+  const tokenAddress = indexedTokenGarden?.id;
   const { hasContractCode: hasGardenTokenCode } = useHasContractCode({
     address: tokenAddress,
     chainId: chain?.id,
     enabled: !!tokenAddress && chain?.id != null,
   });
 
-  const { data: tokenGarden } = useToken({
+  const {
+    data: tokenGarden,
+  }: {
+    data?: { address: Address; decimals: number; symbol: string };
+  } = useToken({
     address: tokenAddress as Address,
     chainId: chain?.id,
     enabled: !!tokenAddress && hasGardenTokenCode,
   });
-  const resolvedTokenGarden = (tokenGarden ?? registryCommunity?.garden) as
-    | (GetTokenReturnType & { symbol: string })
-    | undefined;
+  const resolvedTokenGarden = useMemo(() => {
+    if (tokenGarden) return tokenGarden;
+    if (!indexedTokenGarden) return undefined;
+
+    return {
+      ...indexedTokenGarden,
+      decimals: Number(indexedTokenGarden.decimals),
+    };
+  }, [indexedTokenGarden, tokenGarden]);
 
   useEffect(() => {
     if (!registryCommunity || resolvedTokenGarden) {
@@ -691,7 +701,7 @@ export default function ClientPage({
     try {
       const membership = [
         BigInt(registerStakeAmount),
-        Number(resolvedTokenGarden.decimals),
+        resolvedTokenGarden.decimals,
       ] as Dnum;
       const feePercentage = [
         BigInt(communityFee),
