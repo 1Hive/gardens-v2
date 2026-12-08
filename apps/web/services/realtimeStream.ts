@@ -1,5 +1,5 @@
 import { gardensRedis, gardensRedisKey } from "./gardensRedis";
-import { isLaterStreamId } from "./realtimeProtocol";
+import { isLaterStreamId, parseChangeEvent } from "./realtimeProtocol";
 import type { ChangeEventPayload } from "@/contexts/pubsub.context";
 
 const HISTORY_SIZE = 512;
@@ -45,8 +45,20 @@ function sendEntry(client: Client, [id, fields]: Entry) {
     client.socket.close(1013);
     return;
   }
-  client.socket.send(JSON.stringify({ id, payload: JSON.parse(fields[1]) }));
+  // Advance past invalid entries during live delivery and history replay.
   client.cursor = id;
+  const payloadIndex = fields.findIndex(
+    (field, index) => index % 2 === 0 && field === "payload",
+  );
+  const raw = payloadIndex < 0 ? undefined : fields[payloadIndex + 1];
+  if (raw == null) return;
+  let payload: ChangeEventPayload | undefined;
+  try {
+    payload = parseChangeEvent(JSON.parse(raw));
+  } catch {
+    return;
+  }
+  if (payload) client.socket.send(JSON.stringify({ id, payload }));
 }
 
 async function readLiveEvents(

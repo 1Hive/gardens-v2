@@ -3,14 +3,14 @@ import { once } from "node:events";
 import { expect, test, vi } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
 import { readBlockTimestamp } from "./blockTimestampCache";
-import { gardensRedis } from "./gardensRedis";
-import { appendChangeEvent, connectRealtimeSocket } from "./realtimeStream";
+import { gardensRedis, gardensRedisKey } from "./gardensRedis";
+import { connectRealtimeSocket } from "./realtimeStream";
 import { POST } from "../app/api/realtime/route";
 
 const redisUrl = process.env.GARDENS_TEST_REDIS_URL;
 
 test.skipIf(!redisUrl)(
-  "fans out, replays missed updates, and caches immutable block timestamps",
+  "fans out and replays valid updates past malformed stream entries, and caches immutable block timestamps",
   async () => {
     vi.stubEnv("REDIS_URL", redisUrl);
     vi.stubEnv("GARDENS_REDIS_NAMESPACE", `test-${randomUUID()}`);
@@ -64,16 +64,44 @@ test.skipIf(!redisUrl)(
         );
 
       const cursor = first.frames.at(-1)?.id;
-      first.socket.close();
-      await once(first.socket, "close");
       const keeper = {
         topic: "stream",
         chainId: 42220,
         function: "rebalance",
       } as const;
-      await appendChangeEvent(keeper);
+      const redis = gardensRedis();
+      if (!redis) throw new Error("Missing Redis client");
+      const key = gardensRedisKey("change-events");
+      await redis.xadd(key, "*", "payload", "{");
+      await redis.xadd(key, "*", "other", JSON.stringify(event));
+      await redis.xadd(key, "*", "payload", "null");
+      await redis.xadd(
+        key,
+        "*",
+        "version",
+        "1",
+        "payload",
+        JSON.stringify(keeper),
+      );
+      for (const client of [first, second]) {
+        await vi.waitFor(() =>
+          expect(client.frames.at(-1)?.payload).toEqual(keeper),
+        );
+        expect(client.socket.readyState).toBe(WebSocket.OPEN);
+        expect(
+          client.frames
+            .filter((frame) => !frame.ready)
+            .map((frame) => frame.payload),
+        ).toEqual([event, keeper]);
+      }
+      first.socket.close();
+      await once(first.socket, "close");
       const replay = await connect(cursor);
-      expect(replay.frames[0].payload).toEqual(keeper);
+      expect(
+        replay.frames
+          .filter((frame) => !frame.ready)
+          .map((frame) => frame.payload),
+      ).toEqual([keeper]);
 
       const read = vi.fn(async () => 123n);
       const hash = ("0x" + "42".repeat(32)) as `0x${string}`;

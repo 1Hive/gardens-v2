@@ -953,7 +953,7 @@ export function Proposals({
   const handleDownloadCVResults = async () => {
     if (!publicClient) return;
 
-    const readThreshold =
+    const showThreshold =
       PoolTypes[strategy.config.proposalType] !== "signaling";
     const results = await readPoolConvictions(
       publicClient,
@@ -961,6 +961,7 @@ export function Proposals({
       activeOrDisputedProposals.map((proposal) => ({
         proposalNumber: BigInt(proposal.proposalNumber),
         requestedAmount: BigInt(proposal.requestedAmount),
+        // The CSV uses the proposal-specific threshold returned by getProposal.
         readThreshold: false,
       })),
     );
@@ -1004,7 +1005,7 @@ export function Proposals({
               activePoints,
             ),
             threshold:
-              readThreshold && values?.[8] != null ?
+              showThreshold && values?.[8] != null ?
                 calculatePercentageBigInt(values[8], maxSupply)
               : 0,
           },
