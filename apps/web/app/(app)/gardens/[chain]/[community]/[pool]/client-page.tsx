@@ -42,7 +42,6 @@ import { QUERY_PARAMS } from "@/constants/query-params";
 import { useCollectQueryParams } from "@/contexts/collectQueryParams.context";
 import {
   PendingIndexedPublish,
-  SubscriptionId,
   usePubSubContext,
 } from "@/contexts/pubsub.context";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
@@ -58,7 +57,7 @@ import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
 import { useSuperfluidToken } from "@/hooks/useSuperfluidToken";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
 import { useAccount, useBalance, useChainId, useContractRead, useToken } from "@/hooks/wagmiV2Compatibility";
-import { cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
+import { cvStrategyAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { logOnce } from "@/utils/log";
 import { getMemberActivationState } from "@/utils/memberActivation";
@@ -210,10 +209,7 @@ export default function ClientPage({
   const strategyAddress = poolSlug.toLowerCase();
   const { address: wallet } = useAccount();
   const {
-    subscribe,
-    unsubscribe,
-    connected,
-    publishAfterIndexed,
+      publishAfterIndexed,
     pendingIndexedPublishes,
   } = usePubSubContext();
   const memberOptimisticProjector = useMemo(
@@ -343,16 +339,6 @@ export default function ClientPage({
   const tokenDecimals = strategy?.registryCommunity?.garden?.decimals;
 
   const chainId = useChainIdFromPath();
-
-  //New queries and logic for PoolGovernance component
-  const { data: memberPower, refetch: refetchMemberPower } = useContractRead({
-    address: communityAddress,
-    abi: registryCommunityAbi,
-    functionName: "memberPowerInStrategy",
-    args: [wallet as Address, strategy?.id as Address],
-    chainId: chainId,
-    enabled: !!wallet && !!communityAddress && !!strategy?.id,
-  });
 
   //Community Query and Register Member data
   const { data: result } = useSubgraphQuery<getCommunityQuery>({
@@ -537,6 +523,8 @@ export default function ClientPage({
     [chain, pendingIndexedPublishes, strategyAddress, wallet],
   );
 
+  const indexedMemberPower = memberStrategyData?.memberStrategy?.activatedPoints;
+  const memberPower = indexedMemberPower == null ? undefined : BigInt(indexedMemberPower);
   const { memberActivatedStrategy: indexedMemberActivatedStrategy } =
     getMemberActivationState({
       memberPower,
@@ -601,26 +589,6 @@ export default function ClientPage({
 
     previousResolvedMembershipState.current = isMemberCommunity;
   }, [hasResolvedMembershipState, isMemberCommunity, memberActivatedStrategy]);
-
-  const subscriptionId = useRef<SubscriptionId>();
-  useEffect(() => {
-    subscriptionId.current = subscribe(
-      {
-        topic: "member",
-        id: wallet,
-        containerId: strategyAddress,
-        type: "update",
-      },
-      () => {
-        return refetchMemberPower();
-      },
-    );
-    return () => {
-      if (subscriptionId.current) {
-        unsubscribe(subscriptionId.current);
-      }
-    };
-  }, [connected, strategyAddress]);
 
   const poolTokenAddr = strategy?.token as Address;
 

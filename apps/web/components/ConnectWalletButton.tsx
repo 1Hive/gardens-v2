@@ -220,20 +220,24 @@ export function ConnectWallet() {
   const { switchNetwork } = useAppSwitchNetwork();
   const { explorerPreference, setExplorerPreference } = useExplorerPreference();
   const { disconnectAsync } = useDisconnect();
+  const [requestedEnsAddress, setRequestedEnsAddress] = useState<Address>();
+  const ensRequested =
+    account.address != null && requestedEnsAddress === account.address;
+  const requestEns = () => setRequestedEnsAddress(account.address);
   const { isOwner: isFirstHolder } = useOwnerOfNFT({
     nft: "FirstHolder",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
   const { isOwner: isProtopianHolder } = useOwnerOfNFT({
     nft: "Protopian",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
   const { isOwner: isBeekperHolder } = useOwnerOfNFT({
     nft: "Keeper",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
 
   const nfts = useMemo(
@@ -340,7 +344,7 @@ export function ConnectWallet() {
   const { hasContractCode: hasGardenTokenContract } = useHasContractCode({
     address: tokenUrlAddress,
     chainId: urlChainId,
-    enabled: !!tokenUrlAddress && urlChainId != null,
+    enabled: ensRequested && !!tokenUrlAddress && urlChainId != null,
   });
 
   const { data: token } = useBalance({
@@ -348,16 +352,13 @@ export function ConnectWallet() {
     token: tokenUrlAddress as `0x${string}` | undefined,
     chainId: urlChainId,
     enabled:
+      ensRequested &&
       !!account.address &&
       urlChainId != null &&
       !!tokenUrlAddress &&
       hasGardenTokenContract,
   });
 
-  const [requestedEnsAddress, setRequestedEnsAddress] = useState<Address>();
-  const ensRequested =
-    account.address != null && requestedEnsAddress === account.address;
-  const requestEns = () => setRequestedEnsAddress(account.address);
   const { data: ensName } = useEnsName({
     address: account?.address as Address,
     enabled: ensRequested && isAddress(account?.address ?? ""),

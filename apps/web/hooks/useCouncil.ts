@@ -1,19 +1,15 @@
-import { Address } from "viem";
-import { useAccount, useContractRead } from "@/hooks/wagmiV2Compatibility";
+import { useQuery } from "@tanstack/react-query";
+import type { Address } from "viem";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { Maybe, RegistryCommunity } from "#/subgraph/.graphclient";
 import { useChainFromPath } from "./useChainFromPath";
 import { useFlag } from "./useFlag";
-import { useHasContractCode } from "./useHasContractCode";
 import { useResolvedChainId } from "./useResolvedChainId";
-import { safeABI } from "@/src/customAbis";
 
+type Community = Pick<RegistryCommunity, "id" | "councilSafe">;
 type StrategyOrCommunity =
-  | {
-      registryCommunity:
-        | Maybe<Pick<RegistryCommunity, "councilSafe">>
-        | undefined;
-    }
-  | Pick<RegistryCommunity, "councilSafe">;
+  | Community
+  | { registryCommunity: Maybe<Community> | undefined };
 
 type Props = {
   strategyOrCommunity: StrategyOrCommunity | null | undefined;
@@ -27,35 +23,37 @@ export const useCouncil = ({
   const showAsCouncil = useFlag("showAsCouncilSafe");
   const { address } = useAccount();
   const chain = useChainFromPath();
-  const resolvedChainId = useResolvedChainId(chain?.id);
-  const councilSafeAddress =
+  const chainId = useResolvedChainId(chain?.id);
+  const community =
     strategyOrCommunity &&
     ("registryCommunity" in strategyOrCommunity ?
-      strategyOrCommunity.registryCommunity?.councilSafe
-    : strategyOrCommunity.councilSafe);
-  const { hasContractCode: hasCouncilSafeCode } = useHasContractCode({
-    address: councilSafeAddress ?? undefined,
-    chainId: resolvedChainId,
-    enabled: !!councilSafeAddress && detectCouncilMember,
-  });
-
-  const { data: councilMembers } = useContractRead({
-    abi: safeABI,
-    address: councilSafeAddress as Address,
-    functionName: "getOwners",
-    chainId: resolvedChainId,
-    enabled: !!councilSafeAddress && detectCouncilMember && hasCouncilSafeCode,
-    onError: () => {
-      console.warn("Council Safe owners could not be read.");
+      strategyOrCommunity.registryCommunity
+    : strategyOrCommunity);
+  const id = community?.id.toLowerCase();
+  const safe = community?.councilSafe?.toLowerCase();
+  const { data } = useQuery({
+    queryKey: ["council-owners", chainId, id, safe],
+    enabled:
+      !!address && detectCouncilMember && !!id && !!safe && chainId != null,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const query = new URLSearchParams({
+        chain: String(chainId),
+        community: id ?? "",
+      });
+      const response = await fetch(`/api/council-owners?${query}`, { signal });
+      if (!response.ok) throw new Error("Could not read council owners");
+      return (await response.json()) as { safe: Address; owners: Address[] };
     },
   });
-
+  const councilMembers =
+    data?.safe.toLowerCase() === safe ? data?.owners : undefined;
   return {
-    isCouncilSafe:
-      showAsCouncil ||
-      councilSafeAddress?.toLowerCase() === address?.toLowerCase(),
+    isCouncilSafe: showAsCouncil || (!!safe && safe === address?.toLowerCase()),
     isCouncilMember: !!councilMembers?.some(
-      (member: Address) => member.toLowerCase() === address?.toLowerCase(),
+      (member) => member.toLowerCase() === address?.toLowerCase(),
     ),
     councilMembers,
   };

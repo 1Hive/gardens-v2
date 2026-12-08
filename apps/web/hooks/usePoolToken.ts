@@ -1,10 +1,15 @@
-import { Address, erc20Abi } from "viem";
-import { useEffect, useState } from "react";
-import { zeroAddress } from "viem";
-
-import { usePoolAmount } from "./usePoolAmount";
-import { usePreferredReadClient } from "./usePreferredReadClient";
+import { useQuery } from "@tanstack/react-query";
+import { isAddress, zeroAddress, type Address } from "viem";
 import { useResolvedChainId } from "./useResolvedChainId";
+import { useVisibleRefetch } from "./useVisibleRefetch";
+
+type PoolSummary = {
+  address: Address;
+  name: string;
+  symbol: string;
+  decimals: number;
+  balance: string;
+};
 
 export const usePoolToken = ({
   poolAddress,
@@ -20,104 +25,40 @@ export const usePoolToken = ({
   watch?: boolean;
 }) => {
   const resolvedChainId = useResolvedChainId(chainId);
-  const tokenClient = usePreferredReadClient(resolvedChainId);
-  const [isTokenLoading, setIsTokenLoading] = useState(false);
-  const [poolToken, setPoolToken] = useState<
-    | {
-        name: string;
-        symbol: string;
-        decimals: number;
-      }
-    | undefined
-  >(undefined);
-
-  const poolAmount = usePoolAmount({
-    poolAddress,
-    chainId: resolvedChainId,
-    enabled: enabled && !!poolAddress && !!poolTokenAddr,
-    watch,
+  const pool = poolAddress?.toLowerCase() ?? "";
+  const token = poolTokenAddr?.toLowerCase() ?? "";
+  const canRead =
+    enabled &&
+    resolvedChainId != null &&
+    isAddress(pool) &&
+    isAddress(token) &&
+    token !== zeroAddress;
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["pool-summary", resolvedChainId, pool],
+    enabled: canRead,
+    staleTime: 30_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        chain: String(resolvedChainId),
+        pool,
+      });
+      const response = await fetch(`/api/pool-summary?${params}`, { signal });
+      if (!response.ok) throw new Error("Could not load pool summary");
+      return (await response.json()) as PoolSummary;
+    },
   });
+  useVisibleRefetch(refetch, canRead && watch, `${resolvedChainId}:${pool}`);
 
-  useEffect(() => {
-    if (
-      !enabled ||
-      !poolTokenAddr ||
-      poolTokenAddr === zeroAddress ||
-      !tokenClient
-    ) {
-      setIsTokenLoading(false);
-      setPoolToken(undefined);
-      return;
-    }
-
-    let cancelled = false;
-
-    const readToken = async () => {
-      if (!cancelled) {
-        setIsTokenLoading(true);
-      }
-      try {
-        const [name, symbol, decimals] = await Promise.all([
-          tokenClient.readContract({
-            address: poolTokenAddr as Address,
-            abi: erc20Abi,
-            functionName: "name",
-          }),
-          tokenClient.readContract({
-            address: poolTokenAddr as Address,
-            abi: erc20Abi,
-            functionName: "symbol",
-          }),
-          tokenClient.readContract({
-            address: poolTokenAddr as Address,
-            abi: erc20Abi,
-            functionName: "decimals",
-          }),
-        ]);
-
-        if (!cancelled) {
-          setPoolToken({
-            name,
-            symbol,
-            decimals,
-          });
-          setIsTokenLoading(false);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setIsTokenLoading(false);
-          setPoolToken(undefined);
-          console.error("Failed to load pool token metadata", {
-            poolTokenAddr,
-            resolvedChainId,
-            error,
-          });
-        }
-      }
-    };
-
-    void readToken();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, poolTokenAddr, resolvedChainId, tokenClient]);
-
-  if (poolToken == null || poolAmount == null) {
-    return {
-      poolToken: undefined,
-      isLoading: enabled && (isTokenLoading || poolAmount == null),
-    };
-  }
-
+  if (!canRead || data?.address.toLowerCase() !== token)
+    return { poolToken: undefined, isLoading };
+  const balance = BigInt(data.balance);
   return {
     poolToken: {
-      address: poolTokenAddr as Address,
-      symbol: poolToken.symbol,
-      decimals: poolToken.decimals,
-      balance: poolAmount,
-      formatted: (poolAmount / 10n ** BigInt(poolToken.decimals)).toString(),
-      name: poolToken.name,
+      ...data,
+      balance,
+      formatted: (balance / 10n ** BigInt(data.decimals)).toString(),
     },
     isLoading: false,
   };

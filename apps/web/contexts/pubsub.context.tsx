@@ -23,7 +23,6 @@ import { queryByChain } from "@/providers/queryByChain";
 import { openRealtimeWebSocket, sendRealtimeEvent } from "@/services/realtimeWebSocket";
 import { ChainId } from "@/types";
 import { releaseIndexedPendingPublishes } from "@/utils/pendingIndexedPublishes";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 // Define the shape of your context data
 interface PubSubContextData {
@@ -1025,7 +1024,10 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const currentBlock = await getEnvPublicClient(targetChainId).getBlockNumber();
+        const response = await fetch(`/api/indexing-head?chain=${targetChainId}`);
+        if (!response.ok) return null;
+        const { blockNumber } = (await response.json()) as { blockNumber: string };
+        const currentBlock = BigInt(blockNumber);
         if (currentBlock < indexedBlock) {
           return null;
         }
@@ -1056,7 +1058,8 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let timeoutId: number | undefined;
     const pollRouteIndexingLag = async () => {
-      const status = await fetchRouteIndexingLagForChain(routeChainId);
+      const status = document.visibilityState === "visible" ?
+        await fetchRouteIndexingLagForChain(routeChainId) : null;
       if (cancelled) {
         return;
       }

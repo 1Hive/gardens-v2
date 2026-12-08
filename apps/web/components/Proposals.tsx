@@ -60,7 +60,6 @@ import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import useCheckAllowList from "@/hooks/useCheckAllowList";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
-import { useOnchainProposalStatuses } from "@/hooks/useOnchainProposalStatus";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
 import {
@@ -210,12 +209,6 @@ export function Proposals({
   const { publishAfterIndexed, pendingIndexedPublishes } = usePubSubContext();
   const chainId = useChainIdFromPath();
   const publicClient = usePublicClient({ chainId: Number(chainId) });
-  const onchainProposalStatuses = useOnchainProposalStatuses({
-    strategyAddress: strategy.id as Address,
-    proposals: strategy.proposals,
-    chainId,
-    enabled: !!strategy.id,
-  });
   const allowList = (strategy?.config?.allowlist as Address[]) ?? [];
   const isAllowed = useCheckAllowList(allowList, wallet);
 
@@ -374,7 +367,7 @@ export function Proposals({
     functionName: "memberPowerInStrategy",
     args: [strategy.id as Address, wallet as Address],
     chainId: chainId,
-    enabled: !!wallet,
+    enabled: !!wallet && allocationView,
   });
 
   const { data: votingPowerRegistryAddress } = useContractRead({
@@ -382,7 +375,7 @@ export function Proposals({
     abi: cvStrategyAbi,
     functionName: "votingPowerRegistry",
     chainId,
-    enabled: !!strategy.id,
+    enabled: !!strategy.id && allocationView,
   });
 
   const {
@@ -394,12 +387,12 @@ export function Proposals({
     functionName: "getMemberPowerInStrategy",
     args: [wallet as Address, strategy.id as Address],
     chainId,
-    enabled: !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
+    enabled: allocationView && !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
     watch: false,
   });
   const refreshVotingRegistryMemberPower = useVisibleRefetch(
     refetchVotingRegistryMemberPower,
-    !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
+    allocationView && !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
     `${chainId}:${wallet}:${strategy.id}:${votingPowerRegistryAddress}`,
   );
 
@@ -445,12 +438,9 @@ export function Proposals({
           BigInt(proposal.proposalNumber),
         );
         const onchainStatus =
-          (
-            allocationStatus != null &&
-            canReleaseProposalSupport(allocationStatus)
-          ) ?
+          allocationStatus != null && canReleaseProposalSupport(allocationStatus) ?
             allocationStatus
-          : onchainProposalStatuses[proposal.id] ?? allocationStatus;
+          : undefined;
         if (
           onchainStatus == null ||
           onchainStatus === Number(proposal.proposalStatus)
@@ -463,7 +453,7 @@ export function Proposals({
           proposalStatus: onchainStatus as typeof proposal.proposalStatus,
         };
       }),
-    [allocation, onchainProposalStatuses, strategy.proposals],
+    [allocation, strategy.proposals],
   );
 
   const [sortedProposals, setSortedProposals] = useState(
@@ -528,11 +518,14 @@ export function Proposals({
         .map((x) => ({ ...x, amount: BigInt(x.amount) })) ?? [];
 
     const totalActiveStaked = stakesFiltered.reduce((acc, curr) => {
-      const proposalStatus =
-        ProposalStatus[
-          onchainProposalStatuses[curr.proposal.id] ??
-            curr.proposal.proposalStatus
-        ];
+      const allocationStatus = allocation?.statuses.get(
+        BigInt(curr.proposal.proposalNumber),
+      );
+      const proposalStatus = ProposalStatus[
+        allocationStatus != null && canReleaseProposalSupport(allocationStatus) ?
+          allocationStatus
+        : curr.proposal.proposalStatus
+      ];
       const proposalEnded =
         proposalStatus !== "active" && proposalStatus !== "disputed";
 
@@ -570,7 +563,7 @@ export function Proposals({
   }, [
     allocationView,
     memberData?.member?.stakes,
-    onchainProposalStatuses,
+    allocation,
     strategy.id,
   ]);
 

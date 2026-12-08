@@ -63,7 +63,6 @@ import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithC
 import { useCouncil } from "@/hooks/useCouncil";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useFlag } from "@/hooks/useFlag";
-import { useHasContractCode } from "@/hooks/useHasContractCode";
 import { useIpfsFetch } from "@/hooks/useIpfsFetch";
 import { useOwnerOfNFT } from "@/hooks/useOwnerOfNFT";
 import { useStreamingPoolsAccess } from "@/hooks/useStreamingPoolsAccess";
@@ -72,7 +71,7 @@ import {
   useSubgraphQuery,
 } from "@/hooks/useSubgraphQuery";
 import { useSubgraphQueryMultiChain } from "@/hooks/useSubgraphQueryMultiChain";
-import { useAccount, useToken } from "@/hooks/wagmiV2Compatibility";
+import { useAccount } from "@/hooks/wagmiV2Compatibility";
 import { registryCommunityAbi, registryFactoryAbi } from "@/src/generated";
 import { PoolTypes } from "@/types";
 import { logOnce } from "@/utils/log";
@@ -158,59 +157,10 @@ export default function ClientPage({
   const registryCommunity = result?.registryCommunity;
   const isAwaitingNewCommunityIndexing = isNewCommunity && !registryCommunity;
   const indexedTokenGarden = registryCommunity?.garden;
-  const tokenAddress = indexedTokenGarden?.id;
-  const { hasContractCode: hasGardenTokenCode } = useHasContractCode({
-    address: tokenAddress,
-    chainId: chain?.id,
-    enabled: !!tokenAddress && chain?.id != null,
-  });
-
-  const {
-    data: tokenGarden,
-  }: {
-    data?: { address: Address; decimals: number; symbol: string };
-  } = useToken({
-    address: tokenAddress as Address,
-    chainId: chain?.id,
-    enabled: !!tokenAddress && hasGardenTokenCode,
-  });
-  const resolvedTokenGarden = useMemo(() => {
-    if (tokenGarden) return tokenGarden;
-    if (!indexedTokenGarden) return undefined;
-
-    return {
-      ...indexedTokenGarden,
-      decimals: Number(indexedTokenGarden.decimals),
-    };
-  }, [indexedTokenGarden, tokenGarden]);
-
-  useEffect(() => {
-    if (!registryCommunity || resolvedTokenGarden) {
-      return;
-    }
-
-    logOnce("debug", "[CommunityPage] token loading condition", {
-      communityAddr,
-      tokenAddress,
-      chainId: chain?.id,
-      hasGardenTokenCode,
-      hasRegistryCommunity: registryCommunity != null,
-      hasSubgraphGarden: registryCommunity.garden != null,
-      hasUseTokenData: !!tokenGarden,
-      fetching,
-      isAwaitingNewCommunityIndexing,
-    });
-  }, [
-    chain?.id,
-    communityAddr,
-    fetching,
-    hasGardenTokenCode,
-    isAwaitingNewCommunityIndexing,
-    registryCommunity,
-    resolvedTokenGarden,
-    tokenAddress,
-    tokenGarden,
-  ]);
+  const resolvedTokenGarden = useMemo(
+    () => indexedTokenGarden && { ...indexedTokenGarden, decimals: Number(indexedTokenGarden.decimals) },
+    [indexedTokenGarden],
+  );
 
   const { data: covenantResult } = useIpfsFetch<{ covenant: string }>({
     hash: registryCommunity?.covenantIpfsHash,

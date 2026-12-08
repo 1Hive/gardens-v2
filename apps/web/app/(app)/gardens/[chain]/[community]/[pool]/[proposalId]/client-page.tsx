@@ -54,8 +54,8 @@ import { useConvictionRead } from "@/hooks/useConvictionRead";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { useFlag } from "@/hooks/useFlag";
 import { MetadataV1, useMetadataIpfsFetch } from "@/hooks/useIpfsFetch";
-import { useOnchainProposalStatus } from "@/hooks/useOnchainProposalStatus";
 import { usePoolToken } from "@/hooks/usePoolToken";
+import { useProposalPointer } from "@/hooks/useProposalPointer";
 import {
   dismissPendingSubgraphRefreshToast,
   useSubgraphQuery,
@@ -606,13 +606,6 @@ export default function ClientPage({ params }: ClientPageProps) {
       BigInt(proposalData.proposalNumber)
     : undefined;
   const chainId = useChainIdFromPath();
-  const { status: resolvedProposalStatusCode } = useOnchainProposalStatus({
-    strategyAddress: proposalData?.strategy?.id as Address | undefined,
-    proposalNumber: proposalIdNumber,
-    chainId,
-    fallbackStatus: proposalData?.proposalStatus,
-    enabled: proposalData != null,
-  });
   const shouldReadOnchainMetadataHash =
     !!proposalData?.strategy?.id &&
     proposalIdNumber != null &&
@@ -625,14 +618,12 @@ export default function ClientPage({ params }: ClientPageProps) {
     data: onchainMetadataHash,
     isLoading: isOnchainMetadataHashLoading,
     isFetched: isOnchainMetadataHashFetched,
-  } = useContractRead({
-    address: proposalData?.strategy?.id as Address,
-    abi: cvStrategyAbi,
-    functionName: "getProposalMetadataPointer",
-    args: proposalIdNumber != null ? [proposalIdNumber] : ([0n] as const),
+  } = useProposalPointer(
     chainId,
-    enabled: shouldReadOnchainMetadataHash,
-  });
+    proposalData?.strategy?.id,
+    proposalIdNumber,
+    shouldReadOnchainMetadataHash,
+  );
   const resolvedMetadataHash =
     proposalData?.metadataHash ??
     onchainMetadataHash ??
@@ -668,9 +659,6 @@ export default function ClientPage({ params }: ClientPageProps) {
     proposalData ?
       {
         ...proposalData,
-        proposalStatus:
-          (resolvedProposalStatusCode ??
-            proposalData.proposalStatus) as ProposalData["proposalStatus"],
         ...metadataForActions,
         metadata: metadataForActions,
       }
@@ -716,7 +704,7 @@ export default function ClientPage({ params }: ClientPageProps) {
     : undefined;
   const showEscrow = useFlag("showEscrow");
   const proposalStatusCode =
-    resolvedProposalStatusCode ?? Number(proposalData?.proposalStatus);
+    Number(proposalData?.proposalStatus);
   const proposalStatus = ProposalStatus[proposalStatusCode];
   const shouldShowSupportersTab =
     proposalStatus !== "executed" && proposalStatus !== "cancelled";
