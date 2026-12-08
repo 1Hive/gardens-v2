@@ -1,7 +1,6 @@
 "use client";
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 
-
 import React, {
   Fragment,
   useCallback,
@@ -25,6 +24,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { CheckIcon } from "@heroicons/react/24/solid";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Id, toast } from "react-toastify";
 import { Address } from "viem";
@@ -63,7 +63,11 @@ import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
 import { useOnchainProposalStatuses } from "@/hooks/useOnchainProposalStatus";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
-import { useAccount, useContractRead, usePublicClient } from "@/hooks/wagmiV2Compatibility";
+import {
+  useAccount,
+  useContractRead,
+  usePublicClient,
+} from "@/hooks/wagmiV2Compatibility";
 import { readPoolConvictions } from "@/services/poolConvictionReads";
 import { alloAbi, cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import { PoolTypes, ProposalStatus } from "@/types";
@@ -79,10 +83,14 @@ import {
   getPendingPoolGovernanceActivatedPoints,
   getPendingPoolGovernanceActivation,
 } from "@/utils/optimisticMembers";
+import { createProposalOptimisticProjector } from "@/utils/optimisticProposals";
 import {
-  createProposalOptimisticProjector,
-  hasPendingProposalAllocation,
-} from "@/utils/optimisticProposals";
+  canEditProposalSupport,
+  canReleaseProposalSupport,
+  planProposalAllocation,
+  readProposalAllocation,
+  type ProposalAllocation,
+} from "@/utils/proposalAllocation";
 
 // Types
 export type ProposalInputItem = {
@@ -222,13 +230,41 @@ export function Proposals({
     }),
     [strategy.id, wallet],
   );
-  const hasPendingAllocation = hasPendingProposalAllocation(
-    pendingIndexedPublishes,
-    {
-      strategyId: strategy.id,
-      allocator: wallet,
+  const queryClient = useQueryClient();
+  const allocationQueryKey = [
+    "proposalAllocation",
+    chainId,
+    strategy.id,
+    wallet,
+  ] as const;
+  const {
+    data: onchainAllocation,
+    isError: allocationReadFailed,
+    refetch: refreshAllocation,
+  } = useQuery({
+    queryKey: allocationQueryKey,
+    queryFn: () => {
+      if (!publicClient || !wallet) throw new Error("Wallet is unavailable.");
+      return readProposalAllocation(
+        publicClient,
+        strategy.id as Address,
+        wallet,
+      );
     },
+    enabled: allocationView && !!publicClient && !!wallet,
+    refetchInterval: 60_000,
+  });
+  const allocation = allocationView ? onchainAllocation : undefined;
+  const [isPreparingVote, setIsPreparingVote] = useState(false);
+  const preparingVoteRef = useRef(false);
+  const openAllocationScope =
+    allocationView ? allocationQueryKey.join(":") : null;
+  const allocationSession = useMemo(
+    () => ({ scope: openAllocationScope }),
+    [openAllocationScope],
   );
+  const allocationSessionRef = useRef(allocationSession);
+  allocationSessionRef.current = allocationSession;
   const searchParams = useCollectQueryParams();
 
   const proposalSectionRef = useRef<HTMLDivElement>(null);
@@ -405,7 +441,16 @@ export function Proposals({
   const proposalsWithResolvedStatus = useMemo(
     () =>
       strategy.proposals.map((proposal) => {
-        const onchainStatus = onchainProposalStatuses[proposal.id];
+        const allocationStatus = allocation?.statuses.get(
+          BigInt(proposal.proposalNumber),
+        );
+        const onchainStatus =
+          (
+            allocationStatus != null &&
+            canReleaseProposalSupport(allocationStatus)
+          ) ?
+            allocationStatus
+          : onchainProposalStatuses[proposal.id] ?? allocationStatus;
         if (
           onchainStatus == null ||
           onchainStatus === Number(proposal.proposalStatus)
@@ -418,12 +463,32 @@ export function Proposals({
           proposalStatus: onchainStatus as typeof proposal.proposalStatus,
         };
       }),
-    [onchainProposalStatuses, strategy.proposals],
+    [allocation, onchainProposalStatuses, strategy.proposals],
   );
 
   const [sortedProposals, setSortedProposals] = useState(
     proposalsWithResolvedStatus,
   );
+
+  const reservedSupport = useMemo(() => {
+    if (allocation == null) return 0n;
+
+    const proposalStatuses = new Map(
+      proposalsWithResolvedStatus.map((proposal) => [
+        BigInt(proposal.proposalNumber),
+        Number(proposal.proposalStatus),
+      ]),
+    );
+    let reserved = 0n;
+    for (const [proposalId, stake] of allocation.stakes) {
+      const status = proposalStatuses.get(proposalId);
+      const onchainStatus = status ?? allocation.statuses.get(proposalId);
+      if (onchainStatus != null && canReleaseProposalSupport(onchainStatus))
+        continue;
+      if (status == null || !canEditProposalSupport(status)) reserved += stake;
+    }
+    return reserved;
+  }, [allocation, proposalsWithResolvedStatus]);
 
   useEffect(() => {
     const sorted = [...proposalsWithResolvedStatus].sort((a, b) => {
@@ -516,10 +581,8 @@ export function Proposals({
   }, [memberActivatedStrategy]);
 
   useEffect(() => {
-    if (!allocationView) {
-      dirtyInputIdsRef.current.clear();
-    }
-  }, [allocationView]);
+    dirtyInputIdsRef.current.clear();
+  }, [openAllocationScope]);
 
   const disableManageSupportBtnCondition: ConditionObject[] = [
     {
@@ -590,9 +653,8 @@ export function Proposals({
     const newInputs: { [key: string]: ProposalInputItem } = {};
 
     sortedProposals.forEach(({ id, proposalNumber, proposalStatus }) => {
-      const proposalEnded =
-        ProposalStatus[proposalStatus] !== "active" &&
-        ProposalStatus[proposalStatus] !== "disputed";
+      const proposalEnded = !canEditProposalSupport(Number(proposalStatus));
+      if (proposalEnded) dirtyInputIdsRef.current.delete(id);
       const currentInput = currentInputs[id];
       const shouldPreserveDraft =
         allocationView &&
@@ -604,91 +666,28 @@ export function Proposals({
         proposalId: id,
         value:
           shouldPreserveDraft ? currentInput.value
-          : !proposalEnded && stakedFilters[id] != null ?
-            stakedFilters[id]?.value
-          : 0n,
+          : proposalEnded ? 0n
+          : allocation != null ?
+            allocation.stakes.get(BigInt(proposalNumber)) ?? 0n
+          : stakedFilters[id]?.value ?? 0n,
         proposalNumber,
       };
     });
     const initialActiveAllocation = Object.values(newInputs).reduce(
       (acc, input) => acc + input.value,
-      0n,
+      reservedSupport,
     );
 
     inputsRef.current = newInputs;
     setInputs(newInputs);
     setInputAllocatedTokens(initialActiveAllocation);
-    if (process.env.NODE_ENV !== "production") {
-      const snapshot = Object.values(newInputs).map((input) => ({
-        proposalId: input.proposalId,
-        proposalNumber: input.proposalNumber,
-        initialValue: input.value.toString(),
-        fromStake: stakedFilters[input.proposalId]?.value.toString() ?? "0",
-        fromDraft:
-          allocationView && currentInputs[input.proposalId] != null ?
-            currentInputs[input.proposalId]?.value.toString()
-          : undefined,
-        status:
-          ProposalStatus[
-            sortedProposals.find((p) => p.id === input.proposalId)
-              ?.proposalStatus ?? 0
-          ],
-      }));
-      console.info("[Proposals][InitialInputs]", snapshot);
-    }
-  }, [allocationView, sortedProposals, stakedFilters]);
-
-  const getProposalsInputsDifferences = (
-    inputData: { [key: string]: ProposalInputItem },
-    currentData: { [key: string]: ProposalInputItem },
-  ) => {
-    // log maximum stakable tokens
-    return Object.values(inputData).reduce<
-      { proposalId: bigint; deltaSupport: bigint }[]
-    >((acc, input) => {
-      const current = currentData[input.proposalId];
-      const diff = BigInt(input.value) - BigInt(current?.value ?? 0);
-      if (diff !== 0n) {
-        acc.push({
-          proposalId: BigInt(input.proposalNumber),
-          deltaSupport: diff,
-        });
-      }
-      return acc;
-    }, []);
-  };
-
-  const getAllocationBaselineForSubmit = async (currentInputs: {
-    [key: string]: ProposalInputItem;
-  }) => {
-    if (!hasPendingAllocation) {
-      return stakedFilters;
-    }
-    if (publicClient == null || !wallet) {
-      throw new Error("Cannot refresh on-chain proposal support.");
-    }
-
-    const entries = await Promise.all(
-      Object.values(currentInputs).map(async (input) => {
-        const value = await publicClient.readContract({
-          address: strategy.id as Address,
-          abi: cvStrategyAbi,
-          functionName: "getProposalVoterStake",
-          args: [BigInt(input.proposalNumber), wallet as Address],
-        });
-
-        return [
-          input.proposalId,
-          {
-            ...input,
-            value: value as bigint,
-          },
-        ] as const;
-      }),
-    );
-
-    return Object.fromEntries(entries) as { [key: string]: ProposalInputItem };
-  };
+  }, [
+    allocation,
+    allocationView,
+    reservedSupport,
+    sortedProposals,
+    stakedFilters,
+  ]);
 
   const calculateTotalTokens = (exceptProposalId?: string) => {
     const currentInputs = inputsRef.current;
@@ -705,11 +704,11 @@ export function Proposals({
       } else {
         return acc + curr.value;
       }
-    }, 0n);
+    }, reservedSupport);
   };
 
   const inputHandler = (proposalId: string, value: bigint) => {
-    dirtyInputIdsRef.current.add(proposalId);
+    if (preparingVoteRef.current) return;
     const currentPoints = calculateTotalTokens(proposalId);
 
     const maxAllowableValue =
@@ -720,6 +719,13 @@ export function Proposals({
 
     const input = inputsRef.current[proposalId];
     if (input == null) return;
+    if (
+      minValue === (allocation?.stakes.get(BigInt(input.proposalNumber)) ?? 0n)
+    ) {
+      dirtyInputIdsRef.current.delete(proposalId);
+    } else {
+      dirtyInputIdsRef.current.add(proposalId);
+    }
 
     const nextInputs = {
       ...inputsRef.current,
@@ -737,7 +743,7 @@ export function Proposals({
 
   // Contract interaction
   const {
-    write: writeAllocate,
+    writeAsync: writeAllocate,
     error: errorAllocate,
     isLoading: isAllocateLoading,
   } = useContractWriteWithConfirmations({
@@ -751,6 +757,10 @@ export function Proposals({
     },
     onConfirmations: (receipt) => {
       refreshVotingRegistryMemberPower();
+      void queryClient.invalidateQueries({
+        queryKey: allocationQueryKey,
+        exact: true,
+      });
       const submittedAllocation = submittedAllocationRef.current;
       publishAfterIndexed(
         receipt,
@@ -781,93 +791,124 @@ export function Proposals({
   });
 
   const submit = async () => {
-    if (!memberActivatedStrategy) {
-      toast.error("You need to activate your governance first.");
+    if (
+      !memberActivatedStrategy ||
+      !publicClient ||
+      !wallet ||
+      openAllocationScope == null
+    )
       return;
-    }
+    if (preparingVoteRef.current || isAllocateLoading) return;
 
     const currentInputs = inputsRef.current;
-    if (!Object.keys(currentInputs).length) {
-      console.error("Inputs not yet computed");
-      return;
+    const edits = new Map<bigint, bigint>();
+    for (const id of dirtyInputIdsRef.current) {
+      const input = currentInputs[id];
+      if (input != null) edits.set(BigInt(input.proposalNumber), input.value);
     }
 
-    const latestMemberActivatedPoints =
-      votingPowerRegistryAddress != null ?
-        (await refetchVotingRegistryMemberPower()).data ?? memberActivatedPoints
-      : memberActivatedPoints;
-    const intendedAllocationTotal = Object.values(currentInputs).reduce(
-      (acc, input) => acc + input.value,
-      0n,
-    );
-
-    if (intendedAllocationTotal > latestMemberActivatedPoints) {
-      toast.error(
-        "Your allocation is above your current on-chain voting power. Refresh and try again.",
-      );
-      return;
-    }
-
-    let allocationBaseline: { [key: string]: ProposalInputItem };
+    preparingVoteRef.current = true;
+    setIsPreparingVote(true);
     try {
-      allocationBaseline = await getAllocationBaselineForSubmit(currentInputs);
-    } catch (caughtError) {
-      console.error(
-        "[Proposals][Allocate] Failed to refresh on-chain support",
-        {
-          error: caughtError,
-        },
-      );
-      toast.error(
-        "Could not refresh your latest on-chain support. Wait for indexing and try again.",
-      );
-      return;
-    }
+      const [latestAllocation, latestPower] = await Promise.all([
+        readProposalAllocation(publicClient, strategy.id as Address, wallet, [
+          ...edits.keys(),
+        ]),
+        votingPowerRegistryAddress != null ?
+          refetchVotingRegistryMemberPower().then(
+            (result: { data?: bigint }) => result.data ?? memberActivatedPoints,
+          )
+        : memberActivatedPoints,
+      ]);
+      if (allocationSessionRef.current !== allocationSession) return;
 
-    const proposalsDifferencesArr = getProposalsInputsDifferences(
-      currentInputs,
-      allocationBaseline,
-    );
-    submittedAllocationRef.current = {
-      targets: Object.values(currentInputs).map((input) => ({
-        proposalId: input.proposalId,
-        proposalNumber: input.proposalNumber.toString(),
-        amount: input.value.toString(),
-      })),
-      deltas: proposalsDifferencesArr.map((delta) => ({
-        proposalNumber: delta.proposalId.toString(),
-        deltaSupport: delta.deltaSupport.toString(),
-      })),
-    };
-    if (process.env.NODE_ENV !== "production") {
-      console.info("[Proposals][Allocate] Current inputs snapshot", {
-        inputs: Object.values(currentInputs).map((input) => ({
-          proposalId: input.proposalId,
-          proposalNumber: input.proposalNumber,
-          value: input.value.toString(),
+      queryClient.setQueryData<ProposalAllocation>(
+        allocationQueryKey,
+        (previous) =>
+          (
+            previous != null &&
+            previous.blockNumber > latestAllocation.blockNumber
+          ) ?
+            previous
+          : latestAllocation,
+      );
+
+      if (
+        [...edits.keys()].some((id) => {
+          const status = latestAllocation.statuses.get(id);
+          return status == null || !canEditProposalSupport(status);
+        })
+      ) {
+        toast.error(
+          "A proposal you edited is no longer open for voting. Review your allocation and submit again.",
+        );
+        return;
+      }
+
+      const { total, targets, deltas } = planProposalAllocation(
+        latestAllocation,
+        edits,
+      );
+      if (total > latestPower) {
+        toast.error(
+          "Your allocation is above your current on-chain voting power. Review your allocation and try again.",
+        );
+        return;
+      }
+      if (deltas.length === 0) return;
+
+      const proposalsByNumber = new Map(
+        Object.values(currentInputs).map((input) => [
+          BigInt(input.proposalNumber),
+          input,
+        ]),
+      );
+      submittedAllocationRef.current = {
+        targets: Array.from(targets, ([proposalId, amount]) => ({
+          proposalId:
+            proposalsByNumber.get(proposalId)?.proposalId ??
+            `${strategy.id}-${proposalId}`,
+          proposalNumber: proposalId.toString(),
+          amount: amount.toString(),
         })),
-        stakedFilters: Object.values(allocationBaseline).map((stake) => ({
-          proposalId: stake.proposalId,
-          proposalNumber: stake.proposalNumber,
-          value: stake.value.toString(),
+        deltas: deltas.map(({ proposalId, deltaSupport }) => ({
+          proposalNumber: proposalId.toString(),
+          deltaSupport: deltaSupport.toString(),
         })),
-        deltas: proposalsDifferencesArr.map((delta) => ({
-          proposalId: delta.proposalId.toString(),
-          deltaSupport: delta.deltaSupport.toString(),
-        })),
+      };
+      await writeAllocate({
+        account: wallet,
+        args: [
+          BigInt(strategy.poolId),
+          encodeAbiParameters(
+            parseAbiParameters("(uint256 proposalId, int256 deltaSupport)[]"),
+            [deltas],
+          ),
+        ],
+      }).catch(() => {
+        // The write hook handles simulation and wallet errors.
       });
+    } catch (readError) {
+      console.error("Failed to read current voting support", readError);
+      toast.error("Could not refresh your on-chain voting support. Try again.");
+    } finally {
+      preparingVoteRef.current = false;
+      setIsPreparingVote(false);
     }
-    const abiTypes = parseAbiParameters(
-      "(uint256 proposalId, int256 deltaSupport)[]",
-    );
-    const encodedData = encodeAbiParameters(abiTypes, [
-      proposalsDifferencesArr,
-    ]);
-    const poolId = Number(strategy.poolId);
-    writeAllocate({
-      args: [BigInt(poolId), encodedData],
-    });
   };
+
+  const hasAllocationChanges =
+    allocation != null &&
+    (Object.values(inputs ?? {}).some(
+      (input) =>
+        dirtyInputIdsRef.current.has(input.proposalId) &&
+        input.value !==
+          (allocation.stakes.get(BigInt(input.proposalNumber)) ?? 0n),
+    ) ||
+      [...allocation.statuses].some(
+        ([id, status]) =>
+          allocation.stakes.has(id) && canReleaseProposalSupport(status),
+      ));
 
   useErrorDetails(errorAllocate, "errorAllocate");
 
@@ -1087,6 +1128,9 @@ export function Proposals({
       ProposalStatus[x.proposalStatus] === "active" ||
       ProposalStatus[x.proposalStatus] === "disputed",
   );
+
+  const allocationProposals =
+    allocation != null ? activeOrDisputedProposals : [];
 
   const STATUS_LABELS: Record<number, string> = {
     0: "inactive",
@@ -1372,16 +1416,25 @@ export function Proposals({
             >
               <div className="flex flex-col gap-4">
                 <UserAllocationStats stats={stats} />
-                {activeOrDisputedProposals.length === 0 && (
-                  <div className="flex flex-col items-center justify-center text-center my-4">
-                    <p className="text-neutral-soft-content text-sm">
-                      There are currently no active or disputed proposals to
-                      vote on.
-                    </p>
-                  </div>
+                {allocationReadFailed && allocation == null && (
+                  <Button onClick={() => void refreshAllocation()}>
+                    Retry loading on-chain voting support
+                  </Button>
                 )}
+                {!allocationReadFailed && allocation == null && (
+                  <LoadingSpinner />
+                )}
+                {allocation != null &&
+                  activeOrDisputedProposals.length === 0 && (
+                    <div className="flex flex-col items-center justify-center text-center my-4">
+                      <p className="text-neutral-soft-content text-sm">
+                        There are currently no active or disputed proposals to
+                        vote on.
+                      </p>
+                    </div>
+                  )}
 
-                {activeOrDisputedProposals.map((proposalData) => {
+                {allocationProposals.map((proposalData) => {
                   const displayProposalData =
                     withEffectiveActivePoints(proposalData);
                   return (
@@ -1413,20 +1466,19 @@ export function Proposals({
 
                 {strategy.isEnabled &&
                   allocationView &&
-                  sortedProposals.length > 0 &&
-                  activeOrDisputedProposals.length !== 0 && (
+                  allocation != null &&
+                  (activeOrDisputedProposals.length > 0 ||
+                    hasAllocationChanges) && (
                     <>
                       <div className="flex justify-end gap-4">
                         <Button
                           onClick={submit}
-                          isLoading={isAllocateLoading}
+                          isLoading={isPreparingVote || isAllocateLoading}
                           disabled={
-                            inputs == null ||
+                            isPreparingVote ||
+                            isAllocateLoading ||
                             !memberActivatedStrategy ||
-                            !getProposalsInputsDifferences(
-                              inputs,
-                              stakedFilters,
-                            ).length
+                            !hasAllocationChanges
                           }
                           tooltip={
                             !memberActivatedStrategy ?
