@@ -1,6 +1,10 @@
 import { ipAddress, upgradeWebSocket } from "@vercel/functions";
 import { gardensRedis, gardensRedisKey } from "../../../services/gardensRedis";
 import {
+  POOL_CONVICTION_INVALIDATED,
+  POOL_CONVICTION_UPDATED,
+} from "../../../services/poolConvictionSnapshot";
+import {
   MAX_EVENT_BYTES,
   parseChangeEvent,
   STREAM_ID,
@@ -49,6 +53,12 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   if (!event) return new Response(null, { status: 400 });
+  if (
+    event.function === POOL_CONVICTION_INVALIDATED ||
+    event.function === POOL_CONVICTION_UPDATED
+  ) {
+    return new Response(null, { status: 403 });
+  }
 
   try {
     const minute = Math.floor(Date.now() / 60_000);

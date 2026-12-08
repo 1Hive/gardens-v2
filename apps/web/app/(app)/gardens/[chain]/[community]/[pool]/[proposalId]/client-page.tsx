@@ -916,6 +916,7 @@ export default function ClientPage({ params }: ClientPageProps) {
     abi: alloAbi,
     functionName: "distribute",
     contractName: "Allo",
+    requireSimulation: true,
     fallbackErrorMessage: "Error executing proposal, please report a bug.",
     onConfirmations: (receipt) => {
       publishAfterIndexed(
