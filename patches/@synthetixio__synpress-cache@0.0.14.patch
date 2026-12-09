@@ -78,3 +78,38 @@ index ce10a6e348ef9fceef04dc0b9d93c53fbd4ff6f3..0126a87f1df9660bc6b634ab6dca130d
  export const EXTENSION_DOWNLOAD_URL = `https://github.com/MetaMask/metamask-extension/releases/download/v${DEFAULT_METAMASK_VERSION}/metamask-chrome-${DEFAULT_METAMASK_VERSION}.zip`
  
  // NOTE: This function is copied from `wallets/metamask/src/prepareExtension.ts` only TEMPORARILY!
+diff --git a/dist/cli/index.js b/dist/cli/index.js
+--- a/dist/cli/index.js
++++ b/dist/cli/index.js
+@@ -789,7 +789,7 @@
+ var WalletSetupModule = z.object({
+   default: z.object({
+     hash: z.string(),
+-    fn: z.function().returns(z.promise(z.void()))
++    fn: z.custom((value) => typeof value === "function").transform((fn) => z.function({ output: z.void() }).implementAsync(fn))
+   })
+ });
+ async function importWalletSetupFile(walletSetupFilePath) {
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -180,7 +180,7 @@
+ var WalletSetupModule = z.object({
+   default: z.object({
+     hash: z.string(),
+-    fn: z.function().returns(z.promise(z.void()))
++    fn: z.custom((value) => typeof value === "function").transform((fn) => z.function({ output: z.void() }).implementAsync(fn))
+   })
+ });
+ async function importWalletSetupFile(walletSetupFilePath) {
+diff --git a/src/utils/importWalletSetupFile.ts b/src/utils/importWalletSetupFile.ts
+--- a/src/utils/importWalletSetupFile.ts
++++ b/src/utils/importWalletSetupFile.ts
+@@ -5,6 +5,6 @@
+ const WalletSetupModule = z.object({
+   default: z.object({
+     hash: z.string(),
+-    fn: z.function().returns(z.promise(z.void()))
++    fn: z.custom<(...args: unknown[]) => Promise<void>>((value) => typeof value === "function").transform((fn) => z.function({ output: z.void() }).implementAsync(fn))
+   })
+ })

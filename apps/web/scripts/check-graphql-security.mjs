@@ -58,7 +58,7 @@ function assertClean() {
     "Function prototype was modified",
   );
 }
-function verifySecurity(utils) {
+function verifyMergeDeep(utils) {
   const poisoned = JSON.parse(`{"constructor":{"__proto__":{"${probe}":true}}}`);
   try {
     const merged = utils.mergeDeep([{}, poisoned]);
@@ -68,6 +68,13 @@ function verifySecurity(utils) {
     delete Object.prototype[probe];
     delete Function.prototype[probe];
   }
+  assert.deepEqual(
+    utils.mergeDeep([{ garden: { name: "Garden" } }, { garden: { id: "1" } }]),
+    { garden: { name: "Garden", id: "1" } },
+  );
+}
+
+function verifyIncrementalMerge(utils) {
   const merge = (executionResult, incrementalResult) => {
     try {
       utils.mergeIncrementalResult({ executionResult, incrementalResult });
@@ -166,13 +173,13 @@ for (const [directory, version] of packages) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:\D|$)/.exec(version);
   assert.ok(match, `Unrecognized GraphQL utils version: ${version}`);
   const [, major, minor, patch] = match.map(Number);
-  // mergeIncrementalResult was added in 10.10.1. Older API lines are outside
-  // this advisory and intentionally remain untouched.
-  if (
-    major < 10 ||
-    (major === 10 && (minor < 10 || (minor === 10 && patch < 1)))
-  )
+  // The upgraded legacy WebSocket executor uses upstream-patched utils.
+  if (major > 12 || (major === 12 && (minor > 0 || patch >= 2)))
     continue;
+  // Older versions still need mergeDeep hardening. Only versions from
+  // 10.10.1 onward have the incremental merge API.
+  const hasIncrementalMerge =
+    major > 10 || (major === 10 && (minor > 10 || (minor === 10 && patch >= 1)));
   const require = createRequire(path.join(directory, "package.json"));
   const graphql = require("graphql");
   for (const variant of ["cjs", "esm"]) {
@@ -181,9 +188,12 @@ for (const [directory, version] of packages) {
       variant === "cjs" ?
         require(entry)
       : await import(pathToFileURL(entry).href);
-    verifySecurity(utils);
-    if (graphql.versionInfo.major === 16)
-      verifyGraphql16Compatibility(utils, graphql);
+    verifyMergeDeep(utils);
+    if (hasIncrementalMerge) {
+      verifyIncrementalMerge(utils);
+      if (major < 12 && graphql.versionInfo.major === 16)
+        verifyGraphql16Compatibility(utils, graphql);
+    }
     checked++;
   }
   console.log(

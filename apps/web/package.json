@@ -35,7 +35,7 @@
     "@mdxeditor/editor": "^3.49.2",
     "@notionhq/client": "^5.4.0",
     "@pinata/sdk": "^2.1.0",
-    "@sentry/nextjs": "^10",
+    "@sentry/nextjs": "^10.75.2",
     "@stackso/js-core": "^0.5.11",
     "@superfluid-finance/metadata": "^1.6.0",
     "@tanstack/react-query": "^5.108.4",
@@ -87,7 +87,7 @@
     "fast-uri": "3.1.8",
     "h3": "1.15.11",
     "js-yaml": "4.3.2",
-    "node-forge": "1.4.0",
+    "node-forge": "1.4.1",
     "rollup": "4.60.1",
     "serialize-javascript": "7.0.5",
     "sharp": "0.35.5",
@@ -136,6 +136,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^7.16.0",
     "uglify-es": "^3.3.9",
-    "vitest": "^4.1.6"
+    "vitest": "^4.1.6",
+    "vite": "8.1.6"
   }
 }

@@ -7,6 +7,7 @@ const withNextra = nextra({
 })
 
 export default withNextra({
+  pageExtensions: ['page.tsx'],
   reactStrictMode: true,
   eslint: {
     ignoreDuringBuilds: true,

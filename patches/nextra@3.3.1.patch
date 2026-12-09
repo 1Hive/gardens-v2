@@ -1,0 +1,46 @@
+diff --git a/dist/server/schemas.js b/dist/server/schemas.js
+--- a/dist/server/schemas.js
++++ b/dist/server/schemas.js
+@@ -36,7 +36,7 @@
+    * MathJax config. See https://docs.mathjax.org/en/latest/options/index.html
+    */
+   config: z.custom()
+-}).deepPartial().optional();
++}).partial().optional();
+ const nextraConfigSchema = z.strictObject({
+   themeConfig: z.string(),
+   defaultShowCopyCode: z.boolean(),
+@@ -71,9 +71,9 @@
+     recmaPlugins: z.custom(),
+     format: z.enum(["detect", "mdx", "md"]),
+     rehypePrettyCodeOptions: z.custom()
+-  }),
++  }).partial(),
+   autoImportThemeStyle: z.boolean()
+-}).deepPartial().extend({ theme: z.string() });
++}).partial().extend({ theme: z.string() });
+ const pageThemeSchema = z.strictObject({
+   breadcrumb: z.boolean(),
+   collapsed: z.boolean(),
+@@ -97,7 +97,7 @@
+ });
+ const menuItemSchema = z.strictObject({
+   display: displaySchema.optional(),
+-  items: z.record(linkItemSchema.partial({ href: true, newWindow: true })),
++  items: z.record(z.string(), linkItemSchema.partial({ href: true, newWindow: true })),
+   title: titleSchema,
+   type: z.literal("menu")
+ });
+@@ -107,10 +107,10 @@
+ });
+ const itemSchema = linkItemSchema.extend({
+   display: displaySchema,
+-  theme: pageThemeSchema,
++  theme: pageThemeSchema.partial(),
+   title: titleSchema,
+   type: z.enum(["page", "doc"])
+-}).deepPartial();
++}).partial();
+ const metaSchema = z.string().or(menuItemSchema).or(separatorItemSchema).or(itemSchema);
+ export {
+   displaySchema,
