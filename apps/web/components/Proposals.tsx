@@ -60,7 +60,6 @@ import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import useCheckAllowList from "@/hooks/useCheckAllowList";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
-import { useOnchainProposalStatuses } from "@/hooks/useOnchainProposalStatus";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
 import { useVisibleRefetch } from "@/hooks/useVisibleRefetch";
 import {
@@ -68,6 +67,7 @@ import {
   useContractRead,
   usePublicClient,
 } from "@/hooks/wagmiV2Compatibility";
+import { readPoolConvictions } from "@/services/poolConvictionReads";
 import { alloAbi, cvStrategyAbi, registryCommunityAbi } from "@/src/generated";
 import { PoolTypes, ProposalStatus } from "@/types";
 import { useErrorDetails } from "@/utils/getErrorName";
@@ -75,6 +75,7 @@ import { getMemberActivationState } from "@/utils/memberActivation";
 import {
   bigIntMin,
   calculatePercentageBigInt,
+  CV_SCALE_PRECISION,
   toBigInt,
 } from "@/utils/numbers";
 import {
@@ -208,12 +209,6 @@ export function Proposals({
   const { publishAfterIndexed, pendingIndexedPublishes } = usePubSubContext();
   const chainId = useChainIdFromPath();
   const publicClient = usePublicClient({ chainId: Number(chainId) });
-  const onchainProposalStatuses = useOnchainProposalStatuses({
-    strategyAddress: strategy.id as Address,
-    proposals: strategy.proposals,
-    chainId,
-    enabled: !!strategy.id,
-  });
   const allowList = (strategy?.config?.allowlist as Address[]) ?? [];
   const isAllowed = useCheckAllowList(allowList, wallet);
 
@@ -372,7 +367,7 @@ export function Proposals({
     functionName: "memberPowerInStrategy",
     args: [strategy.id as Address, wallet as Address],
     chainId: chainId,
-    enabled: !!wallet,
+    enabled: !!wallet && allocationView,
   });
 
   const { data: votingPowerRegistryAddress } = useContractRead({
@@ -380,7 +375,7 @@ export function Proposals({
     abi: cvStrategyAbi,
     functionName: "votingPowerRegistry",
     chainId,
-    enabled: !!strategy.id,
+    enabled: !!strategy.id && allocationView,
   });
 
   const {
@@ -392,12 +387,12 @@ export function Proposals({
     functionName: "getMemberPowerInStrategy",
     args: [wallet as Address, strategy.id as Address],
     chainId,
-    enabled: !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
+    enabled: allocationView && !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
     watch: false,
   });
   const refreshVotingRegistryMemberPower = useVisibleRefetch(
     refetchVotingRegistryMemberPower,
-    !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
+    allocationView && !!wallet && !!strategy.id && !!votingPowerRegistryAddress,
     `${chainId}:${wallet}:${strategy.id}:${votingPowerRegistryAddress}`,
   );
 
@@ -443,12 +438,9 @@ export function Proposals({
           BigInt(proposal.proposalNumber),
         );
         const onchainStatus =
-          (
-            allocationStatus != null &&
-            canReleaseProposalSupport(allocationStatus)
-          ) ?
+          allocationStatus != null && canReleaseProposalSupport(allocationStatus) ?
             allocationStatus
-          : onchainProposalStatuses[proposal.id] ?? allocationStatus;
+          : undefined;
         if (
           onchainStatus == null ||
           onchainStatus === Number(proposal.proposalStatus)
@@ -461,7 +453,7 @@ export function Proposals({
           proposalStatus: onchainStatus as typeof proposal.proposalStatus,
         };
       }),
-    [allocation, onchainProposalStatuses, strategy.proposals],
+    [allocation, strategy.proposals],
   );
 
   const [sortedProposals, setSortedProposals] = useState(
@@ -492,11 +484,11 @@ export function Proposals({
     const sorted = [...proposalsWithResolvedStatus].sort((a, b) => {
       const aConviction =
         proposalCardRefs.current.get(a.id)?.getProposalConviction()
-          ?.conviction ?? 0n;
+          ?.conviction ?? BigInt(a.convictionLast);
 
       const bConviction =
         proposalCardRefs.current.get(b.id)?.getProposalConviction()
-          ?.conviction ?? 0n;
+          ?.conviction ?? BigInt(b.convictionLast);
 
       return (
         aConviction < bConviction ? 1
@@ -526,11 +518,14 @@ export function Proposals({
         .map((x) => ({ ...x, amount: BigInt(x.amount) })) ?? [];
 
     const totalActiveStaked = stakesFiltered.reduce((acc, curr) => {
-      const proposalStatus =
-        ProposalStatus[
-          onchainProposalStatuses[curr.proposal.id] ??
-            curr.proposal.proposalStatus
-        ];
+      const allocationStatus = allocation?.statuses.get(
+        BigInt(curr.proposal.proposalNumber),
+      );
+      const proposalStatus = ProposalStatus[
+        allocationStatus != null && canReleaseProposalSupport(allocationStatus) ?
+          allocationStatus
+        : curr.proposal.proposalStatus
+      ];
       const proposalEnded =
         proposalStatus !== "active" && proposalStatus !== "disputed";
 
@@ -568,7 +563,7 @@ export function Proposals({
   }, [
     allocationView,
     memberData?.member?.stakes,
-    onchainProposalStatuses,
+    allocation,
     strategy.id,
   ]);
 
@@ -989,7 +984,21 @@ export function Proposals({
   ];
 
   // STATUS MAP — número → string para UI
-  const handleDownloadCVResults = () => {
+  const handleDownloadCVResults = async () => {
+    if (!publicClient) return;
+
+    const showThreshold =
+      PoolTypes[strategy.config.proposalType] !== "signaling";
+    const results = await readPoolConvictions(
+      publicClient,
+      strategy.id as Address,
+      activeOrDisputedProposals.map((proposal) => ({
+        proposalNumber: BigInt(proposal.proposalNumber),
+        requestedAmount: BigInt(proposal.requestedAmount),
+        // The CSV uses the proposal-specific threshold returned by getProposal.
+        readThreshold: false,
+      })),
+    );
     let headers = [
       "Proposal ID",
       "Proposal Name",
@@ -1001,15 +1010,41 @@ export function Proposals({
       "Recipient Address",
     ];
 
-    // Create a record of proposal convictions with proposal ID as keys
-    const proposalConvictionMap = Array.from(
-      proposalCardRefs.current.entries(),
-    ).reduce(
-      (acc, [id, proposal]) => {
-        acc[id] = proposal.getProposalConviction();
-        return acc;
-      },
-      {} as Record<string, ReturnType<ProposalHandle["getProposalConviction"]>>,
+    const decay = BigInt(strategy.config.decay);
+    const precision = BigInt(CV_SCALE_PRECISION);
+    const proposalConvictionMap = Object.fromEntries(
+      activeOrDisputedProposals.map((proposal, index) => {
+        const { conviction, proposal: details, totalPoints } = results[index];
+        const values =
+          details.status === "success" ?
+            (details.result as readonly bigint[])
+          : undefined;
+        const activePoints =
+          totalPoints?.status === "success" ?
+            (totalPoints.result as bigint)
+          : effectiveTotalActivePoints;
+        const maxSupply =
+          totalPoints?.status === "success" && decay < precision ?
+            (activePoints * precision) / (precision - decay)
+          : BigInt(proposal.strategy.maxCVSupply);
+        return [
+          proposal.id,
+          {
+            conviction:
+              conviction.status === "success" ?
+                (conviction.result as bigint)
+              : BigInt(proposal.convictionLast),
+            support: calculatePercentageBigInt(
+              values?.[4] ?? BigInt(proposal.stakedAmount),
+              activePoints,
+            ),
+            threshold:
+              showThreshold && values?.[8] != null ?
+                calculatePercentageBigInt(values[8], maxSupply)
+              : 0,
+          },
+        ];
+      }),
     );
 
     const totalSupport = Object.values(proposalConvictionMap).reduce(
@@ -1232,20 +1267,18 @@ export function Proposals({
                 <>
                   <div className="flex w-full sm:w-auto flex-wrap sm:items-center justify-center gap-2 ">
                     {/* Manage Support */}
-                    {activeOrDisputedProposals.length > 0 &&
-                      proposalCardRefs.current.size ===
-                        activeOrDisputedProposals.length && (
-                        <Button
-                          btnStyle="ghost"
-                          color="primary"
-                          tooltip="Download proposals conviction results (CSV)"
-                          forceShowTooltip={true}
-                          icon={<ArrowDownTrayIcon className="w-6 h-6" />}
-                          onClick={handleDownloadCVResults}
-                        >
-                          Export
-                        </Button>
-                      )}
+                    {activeOrDisputedProposals.length > 0 && (
+                      <Button
+                        btnStyle="ghost"
+                        color="primary"
+                        tooltip="Download proposals conviction results (CSV)"
+                        forceShowTooltip={true}
+                        icon={<ArrowDownTrayIcon className="w-6 h-6" />}
+                        onClick={handleDownloadCVResults}
+                      >
+                        Export
+                      </Button>
+                    )}
 
                     {strategy.isEnabled && (
                       <Link
@@ -1336,6 +1369,7 @@ export function Proposals({
               return (
                 <Fragment key={proposalData.proposalNumber}>
                   <ProposalCard
+                    ref={makeRef(displayProposalData.id)}
                     proposalData={displayProposalData}
                     poolAddress={strategy.id}
                     strategyConfig={strategy.config}
@@ -1366,7 +1400,7 @@ export function Proposals({
 
         {/* Modal Manage Support section */}
         {inputs != null ?
-          <>
+          allocationView && (
             <Modal
               isOpen={allocationView}
               onClose={() => setAllocationView(false)}
@@ -1399,7 +1433,6 @@ export function Proposals({
                   return (
                     <Fragment key={displayProposalData.id}>
                       <ProposalsModalSupport
-                        ref={makeRef(displayProposalData.id)}
                         proposalData={displayProposalData}
                         strategyConfig={strategy.config}
                         inputData={inputs[displayProposalData.id]}
@@ -1456,7 +1489,7 @@ export function Proposals({
                   )}
               </div>
             </Modal>
-          </>
+          )
         : <LoadingSpinner />}
       </div>
     </>

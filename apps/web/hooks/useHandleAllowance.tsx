@@ -1,11 +1,12 @@
-import { Address, Hex, TransactionReceipt } from "viem";
 import { useEffect, useRef, useState } from "react";
 import { noop } from "lodash-es";
+import { Address, Hex, TransactionReceipt } from "viem";
 import { formatUnits } from "viem";
-import { useContractRead, usePublicClient } from "@/hooks/wagmiV2Compatibility";
+import { useAtomicBatch } from "./useAtomicBatch";
 import { useContractWriteWithConfirmations } from "./useContractWriteWithConfirmations";
 import { useResolvedChainId } from "./useResolvedChainId";
 import { TransactionProps } from "@/components/TransactionModal";
+import { useContractRead, usePublicClient } from "@/hooks/wagmiV2Compatibility";
 import { erc20Abi } from "@/src/generated";
 import {
   getAllowanceAction,
@@ -13,12 +14,11 @@ import {
   increaseAllowanceAbi,
   preflightIncreaseAllowance,
 } from "@/utils/allowance";
+import { buildAllowanceBatchCalls } from "@/utils/atomicBatch";
 import { CovenantSignature } from "@/utils/covenantSignatureStorage";
 import { delayAsync } from "@/utils/delayAsync";
 import { roundToSignificant } from "@/utils/numbers";
 import { getTxMessage } from "@/utils/transactionMessages";
-import { buildAllowanceBatchCalls } from "@/utils/atomicBatch";
-import { useAtomicBatch } from "./useAtomicBatch";
 
 export function useHandleAllowance(
   accountAddr: Address | undefined,
@@ -81,7 +81,7 @@ export function useHandleAllowance(
     abi: erc20Abi,
     args: [accountAddr as Address, spenderAddr],
     functionName: "allowance",
-    enabled: !!token?.address && !!accountAddr && !!spenderAddr,
+    enabled: false,
   });
 
   const {

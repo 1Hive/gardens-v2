@@ -8,6 +8,7 @@ node_modules
 # testing
 coverage
 .cache-synpress
+/test-results/alchemy-usage/
 
 # next.js
 .next/

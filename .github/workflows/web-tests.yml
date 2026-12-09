@@ -64,3 +64,7 @@ jobs:
       - name: Unit tests
         working-directory: apps/web
         run: pnpm test:unit
+
+      - name: RPC forecast regressions
+        working-directory: apps/web
+        run: pnpm test:rpc:forecast

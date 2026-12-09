@@ -9,6 +9,7 @@ import {
   isAddress,
 } from "viem";
 import { getConfigByChain } from "@/configs/chains";
+import { readBlockTimestamp } from "@/services/blockTimestampCache";
 import { cvStrategyAbi, safeArbitratorAbi } from "@/src/generated";
 import { ChainId } from "@/types";
 import { getViemChain } from "@/utils/web3";
@@ -383,8 +384,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const block = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
-  const latestBlock = await publicClient.getBlock({ blockTag: "latest" });
+  const [receiptBlockTimestamp, latestBlock] = await Promise.all([
+    readBlockTimestamp(Number(chainId), receipt.blockHash, async () =>
+      (await publicClient.getBlock({ blockHash: receipt.blockHash })).timestamp,
+    ),
+    publicClient.getBlock({ blockTag: "latest" }),
+  ]);
   const maxAgeSeconds = BigInt(
     readPositiveNumberEnv(
       "DISPUTE_FEED_MAX_RECEIPT_AGE_SECONDS",
@@ -392,7 +397,7 @@ export async function POST(request: Request) {
     ),
   );
 
-  if (latestBlock.timestamp - block.timestamp > maxAgeSeconds) {
+  if (latestBlock.timestamp - receiptBlockTimestamp > maxAgeSeconds) {
     return jsonResponse(
       { sent: false, reason: "Transaction receipt is too old" },
       400,

@@ -177,17 +177,17 @@ export function useEnsAddress(options: any): any {
 }
 
 export function useEnsAvatar(options: any): any {
-  const { enabled, cacheTime, ...request } = options;
+  const { enabled, cacheTime, staleTime, ...request } = options;
   return useWagmiEnsAvatar({
     ...request,
-    query: { enabled, gcTime: cacheTime },
+    query: { enabled, gcTime: cacheTime, staleTime },
   } as any);
 }
 
 export function useEnsName(options: any): any {
-  const { enabled, cacheTime, ...request } = options;
+  const { enabled, cacheTime, staleTime, ...request } = options;
   return useWagmiEnsName({
     ...request,
-    query: { enabled, gcTime: cacheTime },
+    query: { enabled, gcTime: cacheTime, staleTime },
   } as any);
 }

@@ -62,6 +62,7 @@ type WriteOverrides = {
 type WriteProps = WriteOverrides & {
   chainId?: number;
   contractName: string;
+  requireSimulation?: boolean;
   onConfirmations?: (receipt: TransactionReceipt) => void;
   confirmations?: number;
   showNotification?: boolean;
@@ -319,7 +320,7 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
   const simulateAndWriteAsync = useCallback(
     async (overrides?: WriteOverrides) => {
       const isMockConnector = connector?.id === "mock";
-      if (!isMockConnector && !forceSimulate) {
+      if (!props.requireSimulation && !isMockConnector && !forceSimulate) {
         setDirectWriteResult({ status: "idle" });
 
         try {
@@ -342,6 +343,9 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
         !props.abi ||
         !props.functionName
       ) {
+        if (props.requireSimulation) {
+          throw new Error("Cannot check whether this transaction would succeed");
+        }
         return writeWithWagmiAsync(overrides);
       }
 
@@ -367,15 +371,19 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
             (txResult.variables as any)?.value,
           account: accountForSimulation as Address | undefined,
         });
-        toast.success("Simulation successful", { toastId: simulationToastId });
+        if (isMockConnector || forceSimulate) {
+          toast.success("Simulation successful", { toastId: simulationToastId });
+        }
       } catch (error) {
         console.error("[Simulation failed]", {
           error,
           from: accountForSimulation,
         });
-        toast.error("Simulation failed. See console for details.", {
-          toastId: simulationToastId,
-        });
+        if (isMockConnector || forceSimulate) {
+          toast.error("Simulation failed. See console for details.", {
+            toastId: simulationToastId,
+          });
+        }
         throw error;
       }
 
@@ -387,6 +395,7 @@ export function useContractWriteWithConfirmations(props: WriteProps) {
       forceSimulate,
       councilSafeFromFlag,
       publicClient,
+      props.requireSimulation,
       props.address,
       props.abi,
       props.functionName,

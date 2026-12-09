@@ -5,8 +5,10 @@ import { Address, formatUnits } from "viem";
 import { Button, InfoBox, Modal } from "@/components";
 import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
+import { useCouncilSnapshot } from "@/hooks/useCouncil";
 import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useIpfsFetch } from "@/hooks/useIpfsFetch";
+import { useResolvedChainId } from "@/hooks/useResolvedChainId";
 import { useAccount, useContractRead } from "@/hooks/wagmiV2Compatibility";
 import { registryCommunityAbi } from "@/src/generated";
 import {
@@ -41,16 +43,14 @@ export function PendingCommunityParamsApproval({
   const { isButtonDisabled, tooltipMessage } = useDisableButtons();
   const { publishAfterIndexed } = usePubSubContext();
 
-  const { data: ownerData } = useContractRead({
-    address: communityAddress,
-    abi: registryCommunityAbi,
-    functionName: "owner",
-  });
-  const { data: pendingData, refetch: refetchPending } = useContractRead({
-    address: communityAddress,
-    abi: registryCommunityAbi,
-    functionName: "getPendingCommunityParams",
-  });
+  const chainId = useResolvedChainId();
+  const { data: snapshot, refetch: refetchPending } = useCouncilSnapshot(
+    chainId, communityAddress.toLowerCase(), !!connectedAddress,
+  );
+  const ownerData = snapshot?.owner;
+  const pendingData = snapshot?.pending == null ? undefined : {
+    ...snapshot.pending, registerStakeAmount: BigInt(snapshot.pending.registerStakeAmount),
+  };
   const { data: registerStakeAmountData, refetch: refetchStake } =
     useContractRead({
       address: communityAddress,

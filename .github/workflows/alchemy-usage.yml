@@ -1,0 +1,35 @@
+name: Alchemy live usage
+
+on:
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-usage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Read actual usage and project the month
+        working-directory: apps/web
+        run: npm run rpc:usage
+        env:
+          ALCHEMY_ACCESS_KEY: ${{ secrets.ALCHEMY_ACCESS_KEY }}
+      - name: Upload sanitized usage and projection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alchemy-account-forecast
+          path: test-results/alchemy-usage/forecast.json
+          if-no-files-found: error
+          retention-days: 14

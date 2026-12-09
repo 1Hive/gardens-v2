@@ -1,6 +1,5 @@
 "use client";
 
-
 import React, {
   Fragment,
   useCallback,
@@ -36,7 +35,14 @@ import { useExplorerPreference } from "@/hooks/useExplorerPreference";
 import { useHasContractCode } from "@/hooks/useHasContractCode";
 import { useOwnerOfNFT } from "@/hooks/useOwnerOfNFT";
 import { useSubgraphQuery } from "@/hooks/useSubgraphQuery";
-import { useAccount, useBalance, useDisconnect, useEnsAvatar, useEnsName, useNetwork } from "@/hooks/wagmiV2Compatibility";
+import {
+  useAccount,
+  useBalance,
+  useDisconnect,
+  useEnsAvatar,
+  useEnsName,
+  useNetwork,
+} from "@/hooks/wagmiV2Compatibility";
 import { formatAddress } from "@/utils/formatAddress";
 import {
   clearWalletConnectSessionStorage,
@@ -214,20 +220,24 @@ export function ConnectWallet() {
   const { switchNetwork } = useAppSwitchNetwork();
   const { explorerPreference, setExplorerPreference } = useExplorerPreference();
   const { disconnectAsync } = useDisconnect();
+  const [requestedEnsAddress, setRequestedEnsAddress] = useState<Address>();
+  const ensRequested =
+    account.address != null && requestedEnsAddress === account.address;
+  const requestEns = () => setRequestedEnsAddress(account.address);
   const { isOwner: isFirstHolder } = useOwnerOfNFT({
     nft: "FirstHolder",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
   const { isOwner: isProtopianHolder } = useOwnerOfNFT({
     nft: "Protopian",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
   const { isOwner: isBeekperHolder } = useOwnerOfNFT({
     nft: "Keeper",
     chains: [optimism, arbitrum, base, mainnet],
-    enabled: account.isConnected,
+    enabled: account.isConnected && ensRequested,
   });
 
   const nfts = useMemo(
@@ -339,7 +349,7 @@ export function ConnectWallet() {
   const { hasContractCode: hasGardenTokenContract } = useHasContractCode({
     address: tokenUrlAddress,
     chainId: urlChainId,
-    enabled: !!tokenUrlAddress && urlChainId != null,
+    enabled: ensRequested && !!tokenUrlAddress && urlChainId != null,
   });
 
   const { data: token } = useBalance({
@@ -347,6 +357,7 @@ export function ConnectWallet() {
     token: tokenUrlAddress as `0x${string}` | undefined,
     chainId: urlChainId,
     enabled:
+      ensRequested &&
       !!account.address &&
       urlChainId != null &&
       !!tokenUrlAddress &&
@@ -355,16 +366,18 @@ export function ConnectWallet() {
 
   const { data: ensName } = useEnsName({
     address: account?.address as Address,
-    enabled: isAddress(account?.address ?? ""),
+    enabled: ensRequested && isAddress(account?.address ?? ""),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: 300_000,
+    staleTime: 300_000,
   });
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
-    enabled: Boolean(ensName),
+    enabled: ensRequested && Boolean(ensName),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: 300_000,
+    staleTime: 300_000,
   });
 
   const handleOpenConnectModal = useCallback(() => {
@@ -399,7 +412,11 @@ export function ConnectWallet() {
     <Menu as="div" className="flex gap-2 relative">
       {({ open }) => (
         <>
-          <Menu.Button>
+          <Menu.Button
+            onPointerEnter={requestEns}
+            onPointerDown={requestEns}
+            onFocus={requestEns}
+          >
             <div
               className={`flex w-fit cursor-pointer items-center gap-4 rounded-2xl pl-4 py-2 hover:opacity-85 pr-2 
                              ${cn({ "bg-danger-soft dark:bg-danger-soft-dark": urlChainId != null && urlChainId !== chain.id }, { "bg-primary": urlChainId == null || urlChainId === chain.id })}      
