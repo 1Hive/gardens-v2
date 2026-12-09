@@ -287,15 +287,20 @@ export function ConnectWallet() {
   const isMockConnection = account.connector?.id === "mock";
 
   useEffect(() => {
-    if (!account.isConnected || !account.connector) {
+    const connector = account.connector;
+    // During reconnect, wagmi can expose a saved connector with only metadata.
+    if (
+      account.status !== "connected" ||
+      typeof connector?.getProvider !== "function"
+    ) {
       setProviderWalletDisplayName(null);
       return;
     }
 
     let cancelled = false;
 
-    account.connector
-      .getProvider()
+    void Promise.resolve()
+      .then(() => connector.getProvider())
       .then((provider) => {
         if (cancelled) {
           return;
@@ -307,9 +312,9 @@ export function ConnectWallet() {
 
         console.info("[wallet-debug] connected wallet metadata", {
           connector: {
-            id: account.connector?.id,
-            name: account.connector?.name,
-            ready: account.connector?.ready,
+            id: connector.id,
+            name: connector.name,
+            ready: connector.ready,
           },
           provider: getProviderDebugMetadata(provider),
         });
@@ -318,8 +323,8 @@ export function ConnectWallet() {
         if (!cancelled) {
           console.info("[wallet-debug] failed to inspect wallet provider", {
             connector: {
-              id: account.connector?.id,
-              name: account.connector?.name,
+              id: connector.id,
+              name: connector.name,
             },
             error,
           });
@@ -329,7 +334,7 @@ export function ConnectWallet() {
     return () => {
       cancelled = true;
     };
-  }, [account.connector, account.isConnected]);
+  }, [account.connector, account.status]);
 
   const { hasContractCode: hasGardenTokenContract } = useHasContractCode({
     address: tokenUrlAddress,

@@ -756,15 +756,20 @@ const WalletConnectDebugLogger = () => {
   ]);
 
   useEffect(() => {
-    if (!account.connector || !isWalletConnect) {
+    const connector = account.connector;
+    if (
+      !isWalletConnect ||
+      account.status !== "connected" ||
+      typeof connector?.getProvider !== "function"
+    ) {
       return;
     }
 
     let cancelled = false;
     const cleanupListeners: Array<() => void> = [];
 
-    account.connector
-      .getProvider()
+    void Promise.resolve()
+      .then(() => connector.getProvider())
       .then(async (provider) => {
         if (cancelled) {
           return;
@@ -777,6 +782,7 @@ const WalletConnectDebugLogger = () => {
           },
           snapshot: await getWalletConnectProviderSnapshot(provider),
         });
+        if (cancelled) return;
 
         const subscribe = (eventName: string) => {
           const handler = async (...args: unknown[]) => {
@@ -821,7 +827,7 @@ const WalletConnectDebugLogger = () => {
       cancelled = true;
       cleanupListeners.forEach((cleanup) => cleanup());
     };
-  }, [account.connector, isWalletConnect]);
+  }, [account.connector, account.status, isWalletConnect]);
 
   return null;
 };
