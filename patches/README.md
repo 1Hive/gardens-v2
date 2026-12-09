@@ -1,8 +1,8 @@
 # Dependency security backports
 
-## GraphQL Tools utils 10.11.0 and 11.0.0
+## GraphQL Tools utils
 
-The shared utils patch applies to both versions and backports these upstream security changes,
+The shared patch for 10.11.0 and 11.0.0 backports these upstream security changes,
 for both the CJS and ESM distributions:
 
 - [mergeDeep prototype-chain hardening](https://github.com/ardatan/graphql-tools/commit/0b9529f1988fd36186a7c106a6efe0356f1b7f2e)
@@ -26,8 +26,9 @@ its separate, expiring decision is also gated by installed-package checks.
 
 Remove the patches, regression compatibility requirement, and audit decision only
 after upgrading the entire affected GraphQL Tools caller chain compatibly. Keep
-security regression coverage after that migration. The older utils 8/9 lines are
-outside advisory GHSA-c4qx-w738-7hr3 and are intentionally unchanged.
+security regression coverage after that migration. The 8.13.1 and 9.2.1
+packages use a separate CJS and ESM mergeDeep backport for GHSA-7mx3-vvmw-hjmv.
+Those versions predate the incremental merge API.
 
 ## decode-uri-component 0.2.2
 
