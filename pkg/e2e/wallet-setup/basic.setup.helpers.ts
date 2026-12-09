@@ -229,16 +229,14 @@ async function importWalletWithCompatibility(
   password: string
 ) {
   try {
-    await importWalletLegacyOnboarding(walletPage, seedPhrase, password);
-    return;
-  } catch (legacyError) {
+    await metamask.importWallet(seedPhrase);
+  } catch (error) {
     console.warn(
-      "[wallet-setup] Legacy onboarding flow failed, trying Synpress import flow.",
-      legacyError
+      "[wallet-setup] Synpress import failed, trying the legacy onboarding flow.",
+      error
     );
+    await importWalletLegacyOnboarding(walletPage, seedPhrase, password);
   }
-
-  await metamask.importWallet(seedPhrase);
 }
 
 async function openWalletFromReadyScreen(walletPage: any) {
@@ -256,8 +254,9 @@ async function openWalletFromReadyScreen(walletPage: any) {
     return;
   }
 
-  await walletPage.waitForLoadState("domcontentloaded").catch(() => {});
-  await sleep(600);
+  await walletPage.goto(new URL("/home.html", walletPage.url()).href, {
+    waitUntil: "domcontentloaded"
+  });
 }
 
 async function withRetry(taskName: string, task: () => Promise<void>) {
@@ -288,10 +287,9 @@ async function fallbackAddAndSwitchNetwork(walletPage: any, metamask: any) {
     throw new Error(`Wallet page is not an extension page: ${currentUrl}`);
   }
 
-  const extensionOrigin = new URL(currentUrl).origin;
-  await walletPage.goto(
-    `${extensionOrigin}/home.html#settings/networks/add-network`
-  );
+  const walletHome = new URL("/home.html", currentUrl);
+  const addNetwork = new URL("#settings/networks/add-network", walletHome);
+  await walletPage.goto(addNetwork.href);
   await walletPage.waitForLoadState("domcontentloaded");
   await dismissTransientPopovers(walletPage);
 
@@ -360,7 +358,7 @@ async function fallbackAddAndSwitchNetwork(walletPage: any, metamask: any) {
 
   await sleep(1000);
   await dismissTransientPopovers(walletPage);
-  await walletPage.goto(`${extensionOrigin}/home.html`);
+  await walletPage.goto(walletHome.href);
   await walletPage.waitForLoadState("domcontentloaded");
   await dismissTransientPopovers(walletPage);
   await clickFirstVisible(
@@ -381,6 +379,7 @@ export async function runBasicWalletSetup(
     throw new Error("E2E_WALLET_SEED_PHRASE environment variable is not set");
   }
 
+  walletPage.setDefaultTimeout(15000);
   const metamask = new MetaMask(context, walletPage, password);
 
   await withRetry("importWallet", async () => {
