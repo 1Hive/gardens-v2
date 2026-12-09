@@ -16,8 +16,8 @@ type WalletSetup = {
   hash: string;
 };
 
-// Keep this in sync with `patches/@synthetixio__synpress-metamask@0.0.14.patch`.
-const DEFAULT_METAMASK_VERSION = "11.9.1";
+// Match the MetaMask version downloaded by Synpress.
+const DEFAULT_METAMASK_VERSION = "13.13.1";
 const CACHE_DIR_NAME = ".cache-synpress";
 
 const browserChannel = process.env.PLAYWRIGHT_BROWSER_CHANNEL;
