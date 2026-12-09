@@ -1,6 +1,5 @@
 export const CHANGE_EVENT_INITIAL_DELAY = 2000;
 export const CHANGE_EVENT_MAX_RETRIES = 10; // Max retries for change event subscription
-export const CHANGE_EVENT_CHANNEL_NAME = "change-events";
 export const NOTIFICATION_AUTO_CLOSE_DELAY = 4000;
 export const ONE_HIVE_COMMUNITY_ADDRESS =
   "0xe2396fe2169ca026962971d3b2e373ba925b6257".toLowerCase();

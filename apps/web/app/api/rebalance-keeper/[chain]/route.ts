@@ -1,4 +1,3 @@
-import Ably from "ably";
 import { NextResponse } from "next/server";
 import {
   Address,
@@ -18,8 +17,8 @@ import {
   safeEvaluateRebalanceDecision,
 } from "./rebalanceDecision";
 import { chainConfigMap, getConfigByChain } from "@/configs/chains";
-import { CHANGE_EVENT_CHANNEL_NAME } from "@/globals";
 import { getGasTokenUsdPrice } from "@/services/coingecko";
+import { appendChangeEvent } from "@/services/realtimeStream";
 import { ChainId } from "@/types";
 import { getViemChain } from "@/utils/web3";
 
@@ -150,29 +149,6 @@ const PROPOSAL_MULTICALL_CHUNK_SIZE = 75;
 const CELO_CHAIN_ID = 42220;
 const DEFAULT_CELO_SIGNIFICANT_RATE_CHANGE_BPS = 500n;
 
-let ablyClient: Ably.Rest | null = null;
-let hasWarnedMissingAblyKey = false;
-
-const getAblyClient = () => {
-  if (ablyClient != null) return ablyClient;
-
-  const key = process.env.NEXT_ABLY_API_KEY;
-  if (!key) {
-    if (!hasWarnedMissingAblyKey) {
-      console.warn(
-        "rebalance-keeper: NEXT_ABLY_API_KEY is unset; stream updates will not be published",
-      );
-      hasWarnedMissingAblyKey = true;
-    }
-    return null;
-  }
-
-  // Ably.Rest uses plain HTTP requests, so reusing a client here is only to
-  // avoid rebuilding it for every rebalance confirmation.
-  ablyClient = new Ably.Rest({ key });
-  return ablyClient;
-};
-
 const publishStreamRebalance = async ({
   chainId,
   strategy,
@@ -180,10 +156,7 @@ const publishStreamRebalance = async ({
   chainId: ChainId;
   strategy: Address;
 }) => {
-  const client = getAblyClient();
-  if (!client) return;
-
-  await client.channels.get(CHANGE_EVENT_CHANNEL_NAME).publish("stream", {
+  await appendChangeEvent({
     topic: "stream",
     function: "rebalance",
     containerId: strategy,

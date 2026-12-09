@@ -817,6 +817,7 @@ export default function PoolEditForm({
                 <FormAddressInput
                   tooltip="Enter a Safe address to rule on proposal disputes in the Pool and determine if they are in violation of the Covenant."
                   label="Tribunal address"
+                  lookupEnabled={isOpen}
                   readOnly={readOnly}
                   required
                   validateSafe

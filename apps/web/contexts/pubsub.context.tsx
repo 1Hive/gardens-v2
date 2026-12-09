@@ -11,20 +11,18 @@ import {
   CheckIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
-import { Realtime } from "ably";
 import { uniqueId } from "lodash-es";
 import { toast } from "react-toastify";
 import { useMediaQuery } from "usehooks-ts";
 import { TransactionReceipt } from "viem";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { getConfigByChain } from "@/configs/chains";
-import { CHANGE_EVENT_CHANNEL_NAME } from "@/globals";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import { useFlag } from "@/hooks/useFlag";
 import { queryByChain } from "@/providers/queryByChain";
+import { openRealtimeWebSocket, sendRealtimeEvent } from "@/services/realtimeWebSocket";
 import { ChainId } from "@/types";
 import { releaseIndexedPendingPublishes } from "@/utils/pendingIndexedPublishes";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 // Define the shape of your context data
 interface PubSubContextData {
@@ -712,16 +710,6 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
       `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
   );
 
-  const ablyClient = useMemo(
-    () =>
-      new Realtime({
-        authUrl: "/api/ably-auth",
-        queryTime: true,
-        authMethod: "POST",
-      }),
-    [],
-  );
-
   const subscriptionsMap = useRef(
     new Map<
       SubscriptionId,
@@ -783,24 +771,6 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
     if (restored.length > 0) {
       writePendingIndexedPublishes(restored);
     }
-  }, []);
-
-  useEffect(() => {
-    ablyClient.connection.on("connected", () => {
-      console.debug("⚡ WS: connected");
-      setConnected(true);
-    });
-
-    ablyClient.connection.on("disconnected", (ev) => {
-      console.debug("⚡ WS: disconnected", ev);
-      setConnected(false);
-      const normalCloseReason = 10000;
-      if (ev.reason?.code !== normalCloseReason) {
-        console.debug("⚡ WS: lost connection, reconnecting...", {
-          reason: ev.reason,
-        });
-      }
-    });
   }, []);
 
   const dispatch = useCallback(async (pubPayload: ChangeEventPayload) => {
@@ -872,14 +842,11 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
   const publishRemote = useCallback(
     (payload: ChangeEventPayload) => {
       console.debug("⚡ WS: publish", payload);
-      void ablyClient.channels
-        .get(CHANGE_EVENT_CHANNEL_NAME)
-        .publish(payload.topic, payload)
-        .catch((error) => {
-          console.warn("⚡ WS: publish failed", { payload, error });
-        });
+      void sendRealtimeEvent(payload).catch((error) => {
+        console.warn("⚡ WS: publish failed", { payload, error });
+      });
     },
-    [ablyClient.channels],
+    [],
   );
 
   const publish = useCallback(
@@ -893,26 +860,14 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    const channel = ablyClient.channels.get(CHANGE_EVENT_CHANNEL_NAME);
-    channel.subscribe((message) => {
-      const data = message.data as ChangeEventPayload;
-      const isPublisherEcho = data[INDEXING_PUBLISHER_ID_FIELD] === publisherId;
-      console.debug("⚡ WS: sub message", {
-        message,
-        isPublisherEcho,
-        reDispatch: () => {
-          void dispatch(data);
-        },
-      });
-      if (isPublisherEcho) return;
+    const receive = (data: ChangeEventPayload) => {
+      if (data[INDEXING_PUBLISHER_ID_FIELD] === publisherId) return;
       setMessages((prevMessages) => [...prevMessages, data]);
       void dispatch(data);
-    });
-
-    return () => {
-      channel.unsubscribe();
     };
-  }, [ablyClient.channels, dispatch, publisherId]);
+
+    return openRealtimeWebSocket(receive, setConnected);
+  }, [dispatch, publisherId]);
 
   const publishAfterIndexed = useCallback(
     (
@@ -1069,7 +1024,10 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const currentBlock = await getEnvPublicClient(targetChainId).getBlockNumber();
+        const response = await fetch(`/api/indexing-head?chain=${targetChainId}`);
+        if (!response.ok) return null;
+        const { blockNumber } = (await response.json()) as { blockNumber: string };
+        const currentBlock = BigInt(blockNumber);
         if (currentBlock < indexedBlock) {
           return null;
         }
@@ -1100,7 +1058,8 @@ export function PubSubProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let timeoutId: number | undefined;
     const pollRouteIndexingLag = async () => {
-      const status = await fetchRouteIndexingLagForChain(routeChainId);
+      const status = document.visibilityState === "visible" ?
+        await fetchRouteIndexingLagForChain(routeChainId) : null;
       if (cancelled) {
         return;
       }

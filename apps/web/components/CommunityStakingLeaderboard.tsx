@@ -57,7 +57,7 @@ export function CommunityStakingLeaderboard({
     address: communityAddress,
     abi: registryCommunityAbi,
     functionName: "isKickEnabled",
-    enabled: canSeeKickControls,
+    enabled: isOpen && canSeeKickControls,
   });
   const {
     write: writeKickMember,

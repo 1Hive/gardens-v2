@@ -626,6 +626,7 @@ function CommunityEditModal({
             {shouldShowFeeReceiverField && (
               <FormAddressInput
                 label="Fee receiver"
+                lookupEnabled={isOpen}
                 placeholder="0x.."
                 register={register}
                 registerKey="feeReceiver"
@@ -644,6 +645,7 @@ function CommunityEditModal({
             <div className="w-full">
               <FormAddressInput
                 label={councilSafeLabel}
+                lookupEnabled={isOpen}
                 register={register}
                 registerKey="councilSafe"
                 errors={errors}

@@ -16,7 +16,7 @@ type ScenarioMapping = {
 type ConvictionBarChartProps = {
   hasInsufficientPoolFunds: boolean;
   currentConvictionPct: number;
-  thresholdPct: number;
+  thresholdPct?: number;
   proposalSupportPct: number;
   isSignalingType: boolean;
   proposalNumber: number;
@@ -53,7 +53,7 @@ export function getChartColors(isDarkTheme?: boolean) {
 const ConvictionBarChartBase = ({
   hasInsufficientPoolFunds,
   currentConvictionPct,
-  thresholdPct,
+  thresholdPct: knownThreshold,
   proposalSupportPct,
   isSignalingType,
   proposalNumber,
@@ -73,6 +73,7 @@ const ConvictionBarChartBase = ({
   const { resolvedTheme } = useTheme();
   const isDarkTheme = resolvedTheme === "darkTheme";
   const chartColors = getChartColors(isDarkTheme);
+  const thresholdPct = knownThreshold ?? Number.NaN;
   const supportNeeded = (thresholdPct - proposalSupportPct).toFixed(2);
   const isThresholdOverOneHundred = !isSignalingType && thresholdPct >= 100;
   const isThresholdImpossible =
@@ -105,6 +106,17 @@ const ConvictionBarChartBase = ({
               "Threshold currently above 100 VP."
             : "Threshold out of reach.",
           growing: null,
+        },
+      ],
+    },
+    thresholdUnavailable: {
+      condition: () => !isSignalingType && knownThreshold == null,
+      details: [
+        {
+          message: "",
+          growing:
+            proposalSupportPct === currentConvictionPct ? null
+            : proposalSupportPct > currentConvictionPct,
         },
       ],
     },
@@ -343,6 +355,7 @@ const ConvictionBarChartBase = ({
     isThresholdImpossible,
     isThresholdOverOneHundred,
     thresholdIsFallingIntoReach,
+    knownThreshold,
     proposalSupportPct,
     proposalType,
     thresholdPct,
@@ -404,7 +417,7 @@ const ConvictionBarChartBase = ({
       Math.max(
         currentConvictionPct,
         proposalSupportPct,
-        isThresholdImpossible ? 100 : thresholdPct,
+        isThresholdImpossible ? 100 : (knownThreshold ?? 0),
       )
     : 100;
 
@@ -500,7 +513,7 @@ const ConvictionBarChartBase = ({
         z: 1,
         data: [currentConvictionPct],
       },
-      ...(!isSignalingType ?
+      ...(!isSignalingType && knownThreshold != null ?
         [
           {
             type: "bar" as const,
@@ -561,7 +574,7 @@ const ConvictionBarChartBase = ({
             isStreamingPool={proposalType === "streaming"}
             proposalStatus={proposalStatus}
             support={proposalSupportPct}
-            threshold={thresholdPct}
+            threshold={knownThreshold}
             stableThreshold={stableThresholdPct}
             conviction={currentConvictionPct}
             isThresholdOutOfReach={isThresholdOutOfReach}
@@ -569,7 +582,7 @@ const ConvictionBarChartBase = ({
           >
             {chart}
           </ChartWrapper>
-          {scenarioMappings.supportLTConvictionLTThreshold != null &&
+          {knownThreshold != null &&
             proposalWillPass &&
             !readyToBeExecuted && (
               <div className="flex items-center gap-2">

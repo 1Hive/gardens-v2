@@ -241,16 +241,16 @@ export function CommunityMarkeeClaimCard({
   }, [chainId, connectedAccount, leaderboardAddress, publicClient]);
 
   useEffect(() => {
-    void load();
-    const interval = window.setInterval(() => void load(), 30_000);
-    return () => window.clearInterval(interval);
-  }, [load]);
+    if (isOpen) void load();
+    else setSnapshot(null);
+  }, [isOpen, load]);
 
   const handleClaim = async () => {
     if (
       connectedAccount == null ||
       publicClient == null ||
       snapshot == null ||
+      isLoading ||
       isSubmitting
     ) {
       return;
@@ -352,14 +352,7 @@ export function CommunityMarkeeClaimCard({
   };
 
   const totalMarkee = snapshot?.pendingMarkee ?? 0n;
-  if (
-    connectedAccount == null ||
-    (!isOpen && !isLoading && totalMarkee <= 0n && communityRevenue == null)
-  )
-    return null;
-
-  const showStreamerRewards =
-    (isLoading && snapshot == null) || totalMarkee > 0n;
+  if (connectedAccount == null) return null;
 
   return (
     <>
@@ -368,41 +361,21 @@ export function CommunityMarkeeClaimCard({
           🪧 MARKEE
         </p>
 
-        {showStreamerRewards && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 flex-1 basis-40">
-              <p className="text-sm font-medium text-neutral-content">
-                Accumulated
-              </p>
-              {isLoading && snapshot == null ?
-                <div className="skeleton mt-2 h-6 w-28 rounded-md" />
-              : <p className="mt-1 font-mono text-lg font-semibold text-neutral-content">
-                  {formatAmount(totalMarkee)} MARKEE
-                </p>
-              }
-            </div>
-            <Button
-              btnStyle="outline"
-              className="ml-auto !w-auto shrink-0 whitespace-nowrap"
-              color="primary"
-              disabled={snapshot == null || totalMarkee <= 0n}
-              onClick={() => {
-                setErrorMessage(null);
-                setIsOpen(true);
-              }}
-            >
-              Claim
-            </Button>
-          </div>
-        )}
+        <Button
+          btnStyle="outline"
+          className="mt-3 !w-auto"
+          color="primary"
+          onClick={() => {
+            setErrorMessage(null);
+            setIsOpen(true);
+          }}
+        >
+          Check MARKEE rewards
+        </Button>
 
         {communityRevenue != null && (
           <div
-            className={
-              showStreamerRewards ?
-                "mt-4 border-t border-neutral-content/15 pt-4"
-              : "mt-3"
-            }
+            className="mt-4 border-t border-neutral-content/15 pt-4"
           >
             {communityRevenue}
           </div>
@@ -427,6 +400,7 @@ export function CommunityMarkeeClaimCard({
             </Button>
             <Button
               disabled={
+                isLoading ||
                 snapshot == null ||
                 snapshot.pendingSettlement <= 0n ||
                 totalMarkee <= 0n
@@ -448,7 +422,7 @@ export function CommunityMarkeeClaimCard({
               Available
             </p>
             <p className="mt-2 font-mono text-2xl font-semibold text-neutral-content">
-              {formatAmount(totalMarkee)} MARKEE
+              {isLoading ? "Checking…" : `${formatAmount(totalMarkee)} MARKEE`}
             </p>
             {snapshot != null && snapshot.pendingSettlement > 0n && (
               <p className="mt-2 text-xs text-neutral-soft-content">

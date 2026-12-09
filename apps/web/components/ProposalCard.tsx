@@ -45,9 +45,9 @@ import {
   useConvictionRead,
 } from "@/hooks/useConvictionRead";
 import { useMetadataIpfsFetch } from "@/hooks/useIpfsFetch";
+import { useProposalPointer } from "@/hooks/useProposalPointer";
 import { useSuperfluidStream } from "@/hooks/useSuperfluidStream";
-import { useBalance, useContractRead } from "@/hooks/wagmiV2Compatibility";
-import { cvStrategyAbi } from "@/src/generated";
+import { useBalance } from "@/hooks/wagmiV2Compatibility";
 import { PoolTypes, ProposalStatus } from "@/types";
 import {
   SEC_TO_MONTH,
@@ -170,14 +170,12 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
       data: onchainMetadataHash,
       isLoading: isOnchainMetadataHashLoading,
       isFetched: isOnchainMetadataHashFetched,
-    } = useContractRead({
-      address: proposalData?.strategy?.id as Address,
-      abi: cvStrategyAbi,
-      functionName: "getProposalMetadataPointer",
-      args: proposalIdNumber != null ? [proposalIdNumber] : ([0n] as const),
+    } = useProposalPointer(
       chainId,
-      enabled: shouldReadOnchainMetadataHash,
-    });
+      proposalData?.strategy?.id,
+      proposalIdNumber,
+      shouldReadOnchainMetadataHash,
+    );
     const resolvedMetadataHash =
       proposalData.metadataHash ?? onchainMetadataHash ?? undefined;
     const { data: metadataResult, fetching: isMetadataIpfsFetching } =
@@ -788,7 +786,7 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
                         <ConvictionBarChart
                           compact
                           currentConvictionPct={currentConvictionPct}
-                          thresholdPct={thresholdPct ?? 0}
+                          thresholdPct={thresholdPct}
                           stableThresholdPct={stableThresholdPct}
                           proposalSupportPct={totalSupportPct ?? 0}
                           isSignalingType={isSignalingType}

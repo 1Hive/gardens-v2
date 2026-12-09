@@ -2,58 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { Address, isAddress } from "viem";
-import { gnosis } from "viem/chains";
-import { chainConfigMap } from "@/configs/chains";
 import { isProd } from "@/configs/isProd";
 import { useAccount } from "@/hooks/wagmiV2Compatibility";
-import { safeABI } from "@/src/customAbis";
-import { cvStrategyAbi } from "@/src/generated";
-import { getEnvPublicClient } from "@/utils/publicClient";
+import type {
+  TribunalReminder,
+  TribunalReminderSnapshot,
+} from "@/services/tribunalReminders";
 
 const REFRESH_MS = 60_000;
-const LEGACY_GNOSIS_TRIBUNAL =
-  "0xD8a63B2F234b487cEAddc422C8246adD2C814203";
+type ActiveDispute = TribunalReminder["dispute"];
 
-const activeDisputesQuery = `
-  query TribunalActiveDisputes {
-    proposalDisputes(first: 1000, where: { status: 0 }) {
-      id
-      disputeId
-      createdAt
-      proposal {
-        id
-        proposalNumber
-        metadata {
-          title
-        }
-        strategy {
-          id
-          registryCommunity {
-            id
-          }
-        }
-      }
-    }
-  }
-`;
-
-type ActiveDispute = {
-  id: string;
-  disputeId: string;
-  createdAt: string;
-  proposal: {
-    id: string;
-    proposalNumber: string;
-    metadata: { title: string | null } | null;
-    strategy: {
-      id: string;
-      registryCommunity: { id: string };
-    };
-  };
-};
-
-const dismissalKey = (account: string, chainId: number, dispute: ActiveDispute) =>
+const dismissalKey = (
+  account: string,
+  chainId: number,
+  dispute: ActiveDispute,
+) =>
   `gardens.tribunal-dispute-dismissed:${account.toLowerCase()}:${chainId}:${dispute.proposal.id.toLowerCase()}:${dispute.id.toLowerCase()}`;
 
 function remainingTime(deadline: number, now: number) {
@@ -135,7 +98,9 @@ function TribunalDisputeNotice({
       <a
         className="line-clamp-2 break-words font-medium leading-snug text-neutral-content underline decoration-neutral-soft-content/50 underline-offset-2 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-content"
         href={href}
-        title={proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`}
+        title={
+          proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`
+        }
       >
         {proposal.metadata?.title ?? `Proposal #${proposal.proposalNumber}`}
       </a>
@@ -183,200 +148,116 @@ export function TribunalDisputeToasts() {
 
     let cancelled = false;
     let refreshing = false;
+    let lastRefreshAt = 0;
+    const abort = new AbortController();
     const account = address;
-    const chains = Object.values(chainConfigMap).filter(
-      (chain) => (isProd ? !chain.isTestnet : chain.isTestnet),
-    );
+    const accountKey = address.toLowerCase();
 
     const refresh = async () => {
-      if (refreshing || cancelled) return;
+      if (
+        refreshing ||
+        cancelled ||
+        document.visibilityState !== "visible" ||
+        Date.now() - lastRefreshAt < REFRESH_MS
+      )
+        return;
       refreshing = true;
+      lastRefreshAt = Date.now();
       try {
-        await Promise.all(
-          chains.map(async (chain) => {
-            try {
-              const fetchDisputes = async (endpoint: string) => {
-                const response = await fetch(endpoint, {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ query: activeDisputesQuery }),
-                });
-                if (!response.ok) throw new Error(`Subgraph HTTP ${response.status}`);
-                const result = (await response.json()) as {
-                  data?: { proposalDisputes: ActiveDispute[] };
-                  errors?: unknown[];
-                };
-                if ((result.errors?.length ?? 0) > 0 || result.data == null) {
-                  throw new Error("Subgraph query failed");
-                }
-                return result.data.proposalDisputes;
-              };
-              let disputes: ActiveDispute[];
-              try {
-                disputes = await fetchDisputes(
-                  chain.publishedSubgraphUrl ?? chain.subgraphUrl,
-                );
-              } catch (error) {
-                if (!chain.publishedSubgraphUrl) throw error;
-                disputes = await fetchDisputes(chain.subgraphUrl);
-              }
-
-              const client = getEnvPublicClient(chain.id);
-              const activeIds = new Set<string>();
-              for (const dispute of disputes) {
-                if (cancelled) return;
-                const proposal = dispute.proposal;
-                const strategy = proposal.strategy.id;
-                if (!isAddress(strategy)) continue;
-                const key = dismissalKey(account, chain.id, dispute);
-                let dismissed =
-                  dismissedThisSession.current.has(key) ||
-                  snoozedUntilRefresh.current.has(key);
-                try {
-                  dismissed ||= window.localStorage.getItem(key) === "true";
-                } catch {
-                  // The notice still works if browser storage is unavailable.
-                }
-                if (dismissed) continue;
-
-                let onchainStatus: number;
-                let defaultRuling: number;
-                let timeoutSeconds: number;
-                let isOwner: boolean;
-                try {
-                  const [onchainProposal, mappedProposalNumber] =
-                    await Promise.all([
-                      client.readContract({
-                        address: strategy as Address,
-                        abi: cvStrategyAbi,
-                        functionName: "getProposal",
-                        args: [BigInt(proposal.proposalNumber)],
-                      }),
-                      client.readContract({
-                        address: strategy as Address,
-                        abi: cvStrategyAbi,
-                        functionName: "disputeIdToProposalId",
-                        args: [BigInt(dispute.disputeId)],
-                      }),
-                    ]);
-                  onchainStatus = Number(onchainProposal[5]);
-                  if (
-                    onchainStatus !== 5 ||
-                    mappedProposalNumber !== BigInt(proposal.proposalNumber)
-                  ) {
-                    continue;
-                  }
-                  const config = await client.readContract({
-                    address: strategy as Address,
-                    abi: cvStrategyAbi,
-                    functionName: "arbitrableConfigs",
-                    args: [onchainProposal[10]],
-                  });
-                  const tribunalSafe =
-                    chain.id === gnosis.id &&
-                    Number(dispute.disputeId) >= 62 &&
-                    Number(dispute.disputeId) <= 69 ?
-                      LEGACY_GNOSIS_TRIBUNAL
-                    : config[1];
-                  if (!isAddress(tribunalSafe)) continue;
-                  defaultRuling = Number(config[4]);
-                  timeoutSeconds = Number(config[5]);
-                  isOwner = await (
-                    tribunalSafe.toLowerCase() === account.toLowerCase() ?
-                      Promise.resolve(true)
-                    : client.readContract({
-                        address: tribunalSafe as Address,
-                        abi: safeABI,
-                        functionName: "isOwner",
-                        args: [account],
-                      })
-                  );
-                } catch (error) {
-                  console.warn("Could not verify tribunal dispute", {
-                    chainId: chain.id,
-                    proposalId: proposal.id,
-                    error,
-                  });
-                  continue;
-                }
-                if (onchainStatus !== 5 || !isOwner) continue;
-
-                if (
-                  dismissedThisSession.current.has(key) ||
-                  snoozedUntilRefresh.current.has(key)
-                ) {
-                  continue;
-                }
-
-                const deadline =
-                  Number(dispute.createdAt) + timeoutSeconds + 1;
-                if (
-                  !Number.isFinite(deadline) ||
-                  deadline <= Date.now() / 1000
-                ) {
-                  continue;
-                }
-
-                const toastId = `tribunal-dispute:${key}`;
-                activeIds.add(toastId);
-                if (cancelled) continue;
-                shownToasts.set(toastId, chain.id);
-                if (toast.isActive(toastId)) continue;
-                toast(
-                  <TribunalDisputeNotice
-                    dispute={dispute}
-                    chainId={chain.id}
-                    chainName={chain.name}
-                    defaultRuling={defaultRuling}
-                    timeoutSeconds={timeoutSeconds}
-                    onDismiss={() => {
-                      dismissedThisSession.current.add(key);
-                      try {
-                        window.localStorage.setItem(key, "true");
-                      } catch {
-                        // Session dismissal still applies when storage is blocked.
-                      }
-                      shownToasts.delete(toastId);
-                      toast.dismiss(toastId);
-                    }}
-                    onSnooze={() => {
-                      snoozedUntilRefresh.current.add(key);
-                      shownToasts.delete(toastId);
-                      toast.dismiss(toastId);
-                    }}
-                    onExpire={() => {
-                      shownToasts.delete(toastId);
-                      toast.dismiss(toastId);
-                    }}
-                  />,
-                  {
-                    toastId,
-                    autoClose: false,
-                    closeButton: false,
-                    closeOnClick: false,
-                    draggable: false,
-                    icon: false,
-                    className:
-                      "!rounded-xl !border !border-warning-content !bg-neutral !text-neutral-content",
-                  },
-                );
-              }
-
-              if (cancelled) return;
-              for (const [toastId, shownChainId] of shownToasts) {
-                if (shownChainId === chain.id && !activeIds.has(toastId)) {
-                  toast.dismiss(toastId);
-                  shownToasts.delete(toastId);
-                }
-              }
-            } catch (error) {
-              console.warn("Could not refresh tribunal dispute reminders", {
-                chainId: chain.id,
-                error,
-              });
-            }
-          }),
+        const response = await fetch(
+          isProd ?
+            "/api/tribunal-reminders"
+          : "/api/tribunal-reminders?testnet=1",
+          { signal: abort.signal },
         );
+        if (!response.ok) return;
+        const snapshot = (await response.json()) as TribunalReminderSnapshot;
+        if (cancelled || document.visibilityState !== "visible") return;
+
+        const activeIds = new Set<string>();
+        for (const {
+          dispute,
+          chainId,
+          chainName,
+          tribunal,
+          owners,
+          defaultRuling,
+          timeoutSeconds,
+        } of snapshot.reminders) {
+          if (
+            tribunal !== accountKey &&
+            !owners.some((owner) => owner.toLowerCase() === accountKey)
+          )
+            continue;
+          const key = dismissalKey(account, chainId, dispute);
+          if (
+            dismissedThisSession.current.has(key) ||
+            snoozedUntilRefresh.current.has(key)
+          )
+            continue;
+          try {
+            if (window.localStorage.getItem(key) === "true") continue;
+          } catch {
+            // The notice still works if browser storage is unavailable.
+          }
+
+          const toastId = `tribunal-dispute:${key}`;
+          activeIds.add(toastId);
+          if (cancelled) continue;
+          shownToasts.set(toastId, chainId);
+          if (toast.isActive(toastId)) continue;
+          toast(
+            <TribunalDisputeNotice
+              dispute={dispute}
+              chainId={chainId}
+              chainName={chainName}
+              defaultRuling={defaultRuling}
+              timeoutSeconds={timeoutSeconds}
+              onDismiss={() => {
+                dismissedThisSession.current.add(key);
+                try {
+                  window.localStorage.setItem(key, "true");
+                } catch {
+                  // Session dismissal still applies when storage is blocked.
+                }
+                shownToasts.delete(toastId);
+                toast.dismiss(toastId);
+              }}
+              onSnooze={() => {
+                snoozedUntilRefresh.current.add(key);
+                shownToasts.delete(toastId);
+                toast.dismiss(toastId);
+              }}
+              onExpire={() => {
+                shownToasts.delete(toastId);
+                toast.dismiss(toastId);
+              }}
+            />,
+            {
+              toastId,
+              autoClose: false,
+              closeButton: false,
+              closeOnClick: false,
+              draggable: false,
+              icon: false,
+              className:
+                "!rounded-xl !border !border-warning-content !bg-neutral !text-neutral-content",
+            },
+          );
+        }
+
+        for (const [toastId, shownChainId] of shownToasts) {
+          if (
+            snapshot.availableChains.includes(shownChainId) &&
+            !activeIds.has(toastId)
+          ) {
+            toast.dismiss(toastId);
+            shownToasts.delete(toastId);
+          }
+        }
+      } catch (error) {
+        if (!cancelled)
+          console.warn("Could not refresh tribunal dispute reminders", error);
       } finally {
         refreshing = false;
       }
@@ -400,6 +281,7 @@ export function TribunalDisputeToasts() {
     window.addEventListener("storage", onStorage);
     return () => {
       cancelled = true;
+      abort.abort();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("storage", onStorage);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Address, isAddress } from "viem";
 import { usePreferredReadClient } from "./usePreferredReadClient";
 
@@ -14,41 +14,20 @@ export function useHasContractCode({
   enabled = true,
 }: Props) {
   const publicClient = usePreferredReadClient(chainId);
-  const [hasContractCode, setHasContractCode] = useState<boolean>(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (
-      !enabled ||
-      chainId == null ||
-      publicClient == null ||
-      !address ||
-      !isAddress(address)
-    ) {
-      setHasContractCode(false);
-      return;
-    }
-
-    setHasContractCode(false);
-
-    void publicClient
-      .getBytecode({ address: address as Address })
-      .then((bytecode) => {
-        if (!cancelled) {
-          setHasContractCode(Boolean(bytecode && bytecode !== "0x"));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setHasContractCode(false);
-        }
+  const shouldRead =
+    enabled && chainId != null && !!address && isAddress(address);
+  const { data } = useQuery({
+    queryKey: ["contract-code", chainId, address?.toLowerCase()],
+    queryFn: async () => {
+      const bytecode = await publicClient.getBytecode({
+        address: address as Address,
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [address, chainId, enabled, publicClient]);
-
-  return { hasContractCode };
+      return Boolean(bytecode && bytecode !== "0x");
+    },
+    enabled: shouldRead,
+    staleTime: (query) => (query.state.data === true ? 300_000 : 15_000),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  return { hasContractCode: shouldRead && data === true };
 }

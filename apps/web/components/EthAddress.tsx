@@ -27,6 +27,8 @@ type EthAddressProps = {
   explorer?: "explorer" | "louper";
 };
 
+const ENS_CACHE_MS = 5 * 60_000;
+
 //TODO: handle theme change by create a theme object and pass it to Addre
 
 //docs: https://github.com/bpierre/addreth?tab=readme-ov-file
@@ -43,22 +45,34 @@ export const EthAddress = ({
 }: EthAddressProps) => {
   const divParentRef = React.useRef<HTMLDivElement>(null);
   const chain = useChainFromPath();
-  const poolHref = usePoolLink(address);
+  const lookupKey =
+    address ? `${chain?.id}:${address.toLowerCase()}` : undefined;
+  const [requestedLookup, setRequestedLookup] = React.useState<string>();
+  const lookupRequested = lookupKey != null && lookupKey === requestedLookup;
+  const requestLookup = () => setRequestedLookup(lookupKey);
+  const poolHref = usePoolLink(
+    lookupRequested && icon !== false ? address : undefined,
+  );
   const { explorerPreference } = useExplorerPreference();
   const { resolvedTheme } = useTheme();
   const explorerUrl = getExplorerUrl(chain?.id, explorerPreference);
   const { data: ensName } = useEnsName({
     address: address as Address,
-    enabled: isAddress(address ?? ""),
+    enabled:
+      lookupRequested &&
+      (label == null || icon !== false) &&
+      isAddress(address ?? ""),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: ENS_CACHE_MS,
+    staleTime: ENS_CACHE_MS,
   });
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
-    enabled: Boolean(ensName),
+    enabled: lookupRequested && icon !== false && Boolean(ensName),
     chainId: 1,
-    cacheTime: 30_000,
+    cacheTime: ENS_CACHE_MS,
+    staleTime: ENS_CACHE_MS,
   });
 
   const showCVStrategyLink = poolHref != null && icon !== false;
@@ -82,6 +96,9 @@ export const EthAddress = ({
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events
       <div
         ref={divParentRef}
+        onPointerMove={lookupRequested ? undefined : requestLookup}
+        onPointerDown={requestLookup}
+        onFocus={requestLookup}
         onClick={(e) => {
           // check if ancestors has a form element
           const formElement = divParentRef.current?.closest("form");

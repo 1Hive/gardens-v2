@@ -72,6 +72,7 @@ function EditProposalButton({ proposalData, poolToken }: Props) {
           {proposalData != null &&
             (proposalData.metadata ?? proposalMetadata) != null && (
               <EditProposalForm
+                isOpen={isModalOpen}
                 proposal={{
                   ...proposalData,
                   metadata: proposalData.metadata ?? proposalMetadata,

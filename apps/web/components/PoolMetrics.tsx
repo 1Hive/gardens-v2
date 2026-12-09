@@ -106,17 +106,19 @@ export const PoolMetrics: FC<PoolMetricsProps> = ({
   const [useMaxStreamAmount, setUseMaxStreamAmount] = useState(false);
   const addFundsDropdownRef = useRef<HTMLDivElement>(null);
 
+  const shouldReadFundingBalance = !!accountAddress && !!poolToken.address &&
+    (isAddFundsMenuOpen || isTransferModalOpened || isStreamModalOpened || isStreamTxModalOpen);
   const { data: walletBalance, refetch: refetchWalletBalance } = useBalance({
     address: accountAddress,
     formatUnits: poolToken.decimals,
     token: poolToken.address as Address,
     watch: false,
     chainId,
-    enabled: !!accountAddress && !!poolToken.address,
+    enabled: shouldReadFundingBalance,
   });
   const refreshWalletBalance = useVisibleRefetch(
     refetchWalletBalance,
-    !!accountAddress && !!poolToken.address,
+    shouldReadFundingBalance,
     `${chainId}:${accountAddress}:${poolToken.address}`,
   );
   const refreshFundingBalances = useCallback(() => {

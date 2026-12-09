@@ -95,7 +95,7 @@ export const ChartWrapper = ({
       value:
         isThresholdTooHigh && !thresholdIsFallingIntoReach ? "too high"
         : isThresholdBelowDisplayPrecision ? "< 0.01 VP"
-        : threshold ?? 0,
+        : threshold ?? "Unavailable",
     },
   ] as const;
 

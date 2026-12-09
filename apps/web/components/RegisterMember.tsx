@@ -4,9 +4,8 @@ import React, {
   useMemo,
   useState,
   useCallback,
-  useEffect,
-  useRef,
 } from "react";
+import { toast } from "react-toastify";
 import { Address, encodeFunctionData } from "viem";
 import { TransactionReceipt } from "viem";
 import {
@@ -20,7 +19,7 @@ import { usePubSubContext } from "@/contexts/pubsub.context";
 import { useChainIdFromPath } from "@/hooks/useChainIdFromPath";
 import { useContractWriteWithConfirmations } from "@/hooks/useContractWriteWithConfirmations";
 import { useCovenantAgreementSignature } from "@/hooks/useCovenantAgreementSignature";
-import { ConditionObject, useDisableButtons } from "@/hooks/useDisableButtons";
+import { useDisableButtons } from "@/hooks/useDisableButtons";
 import { useHandleAllowance } from "@/hooks/useHandleAllowance";
 import { useHandleRegistration } from "@/hooks/useHandleRegistration";
 import { useAccount, useBalance } from "@/hooks/wagmiV2Compatibility";
@@ -38,8 +37,6 @@ type RegisterMemberProps = {
   >;
   memberData: isMemberQuery | undefined;
 };
-
-const BALANCE_REFRESH_INTERVAL_MS = 60_000;
 
 export function RegisterMember({
   registrationCost,
@@ -88,44 +85,12 @@ export function RegisterMember({
     } as { address: string; decimals: number; symbol: string };
   }, [tokenAddress, token]);
 
-  const { data: accountTokenBalance, refetch: refetchAccountTokenBalance } =
-    useBalance({
-      address: accountAddress,
-      token: tokenAddress as Address,
-      chainId: urlChainId,
-      watch: false,
-      // The balance only controls joining; leaving does not need this read.
-      enabled: !!accountAddress && !!tokenAddress && !isMember,
-    });
-  const lastBalanceRefreshAt = useRef(Date.now());
-
-  useEffect(() => {
-    if (!accountAddress || !tokenAddress || isMember) return;
-    lastBalanceRefreshAt.current = Date.now();
-    const refreshIfStale = () => {
-      if (
-        document.visibilityState === "visible" &&
-        Date.now() - lastBalanceRefreshAt.current >= BALANCE_REFRESH_INTERVAL_MS
-      ) {
-        lastBalanceRefreshAt.current = Date.now();
-        void refetchAccountTokenBalance();
-      }
-    };
-    const interval = window.setInterval(
-      refreshIfStale,
-      BALANCE_REFRESH_INTERVAL_MS,
-    );
-    document.addEventListener("visibilitychange", refreshIfStale);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refreshIfStale);
-    };
-  }, [accountAddress, isMember, refetchAccountTokenBalance, tokenAddress]);
-
-  const accountHasBalance = useMemo(
-    () => gte(accountTokenBalance?.value, registrationCost, token.decimals),
-    [accountTokenBalance?.value, registrationCost, token.decimals],
-  );
+  const { refetch: refetchAccountTokenBalance, isFetching: isCheckingBalance } = useBalance({
+    address: accountAddress,
+    token: tokenAddress as Address,
+    chainId: urlChainId,
+    enabled: false,
+  });
 
   const {
     write: writeUnregisterMember,
@@ -166,19 +131,7 @@ export function RegisterMember({
 
   useErrorDetails(unregisterMemberError, "unregisterMember");
 
-  const disableRegMemberBtnCondition = useMemo<ConditionObject[]>(
-    () => [
-      {
-        condition: !isMember && !accountHasBalance,
-        message: "Insufficient balance",
-      },
-    ],
-    [isMember, accountHasBalance],
-  );
-
-  const { tooltipMessage, missmatchUrl } = useDisableButtons(
-    disableRegMemberBtnCondition,
-  );
+  const { tooltipMessage, missmatchUrl } = useDisableButtons();
 
   const {
     registrationTxProps: registrationTx,
@@ -232,10 +185,19 @@ export function RegisterMember({
       covenant: covenantIpfsHash,
     });
 
-  const handleClick = useCallback(() => {
+  const handleClick = useCallback(async () => {
     if (isMember) {
       writeUnregisterMember();
     } else {
+      const { data, error } = await refetchAccountTokenBalance();
+      if (error || data?.value == null) {
+        toast.error("Could not check your token balance. Try again.");
+        return;
+      }
+      if (!gte(data.value, registrationCost, token.decimals)) {
+        toast.error("Your wallet has insufficient tokens to join this community.");
+        return;
+      }
       handleAllowanceResetState();
       handleRegistrationResetState();
       setIsOpenModal(true);
@@ -245,6 +207,9 @@ export function RegisterMember({
     }
   }, [
     isMember,
+    refetchAccountTokenBalance,
+    registrationCost,
+    token.decimals,
     writeUnregisterMember,
     handleAllowanceResetState,
     handleRegistrationResetState,
@@ -265,7 +230,7 @@ export function RegisterMember({
       disabled:
         missmatchUrl ||
         batchBlocked ||
-        disableRegMemberBtnCondition.some((cond) => cond.condition),
+        isCheckingBalance,
       tooltip: tooltipMessage,
     }),
     [
@@ -273,7 +238,7 @@ export function RegisterMember({
       handleClick,
       missmatchUrl,
       batchBlocked,
-      disableRegMemberBtnCondition,
+      isCheckingBalance,
       tooltipMessage,
     ],
   );
@@ -296,7 +261,7 @@ export function RegisterMember({
 
       <Button
         {...buttonProps}
-        isLoading={isUnregistering}
+        isLoading={isUnregistering || isCheckingBalance}
         className="!w-full sm:!w-auto"
         testId="register-member-button"
       >

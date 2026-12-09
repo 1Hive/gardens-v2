@@ -1,5 +1,4 @@
 "use client";
-import { mainnet } from "viem/chains";
 
 import React, {
   Suspense,
@@ -9,12 +8,13 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AddrethConfig } from "addreth";
 import { ConnectKitProvider, getDefaultConnectors, useModal } from "connectkit";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { Bounce, ToastContainer } from "react-toastify";
 import { Address, Chain, isAddress } from "viem";
+import { mainnet } from "viem/chains";
 import { base } from "viem/chains";
 import {
   ConnectorAlreadyConnectedError,
@@ -38,8 +38,8 @@ import {
 } from "@/contexts/collectQueryParams.context";
 import { PubSubProvider } from "@/contexts/pubsub.context";
 import { useAppSwitchNetwork } from "@/hooks/useAppSwitchNetwork";
-import { useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { useChainFromPath } from "@/hooks/useChainFromPath";
+import { useNetwork } from "@/hooks/wagmiV2Compatibility";
 import { useTheme } from "@/providers/ThemeProvider";
 import { logOnce } from "@/utils/log";
 import {
@@ -333,7 +333,24 @@ const createCustomConfig = (
     ...(requiredChainWalletConnect ? [requiredChainWalletConnect] : []),
   ];
   const simulatedConnector =
-    simulatedWallet ? mock({ accounts: [simulatedWallet] }) : undefined;
+    simulatedWallet ?
+      (connectorConfig: Parameters<ReturnType<typeof mock>>[0]) => {
+        const connector = mock({ accounts: [simulatedWallet] })(connectorConfig);
+        return {
+          ...connector,
+          async getProvider(parameters?: { chainId?: number }) {
+            const provider = await connector.getProvider(parameters);
+            return {
+              ...provider,
+              request: (async (args) => {
+                if (args.method === "eth_accounts") return [simulatedWallet];
+                return Reflect.apply(provider.request, provider, [args]);
+              }) as typeof provider.request,
+            };
+          },
+        };
+      }
+    : undefined;
   const config = createConfig({
     chains,
     connectors:
@@ -342,7 +359,7 @@ const createCustomConfig = (
       chains.map((chain) => [
         chain.id,
         http(
-          getConfigByChain(chain.id)?.rpcUrl?.trim() ||
+          getConfigByChain(chain.id)?.rpcUrl?.trim() ??
             chain.rpcUrls.default.http[0],
         ),
       ]),
