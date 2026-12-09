@@ -178,7 +178,7 @@ export const useConvictionRead = ({
     proposalData && chain != null && strategyConfig && enabled;
 
   const timeToPass =
-    initialized ?
+    initialized && resolvedThreshold != null ?
       Date.now() / 1000 + remainingBlocksToPass * (blockTime ?? 0)
     : undefined;
 

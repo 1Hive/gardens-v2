@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Address } from "viem";
+import { getDisplayReadClient } from "./displayReadClient";
 import { gardensRedis, gardensRedisKey } from "./gardensRedis";
 import { readPoolConvictions } from "./poolConvictionReads";
 import {
@@ -11,7 +12,6 @@ import { appendChangeEvent } from "./realtimeStream";
 import { getConfigByChain } from "@/configs/chains";
 import { queryByChain } from "@/providers/queryByChain";
 import { ChainId } from "@/types";
-import { getEnvPublicClient } from "@/utils/publicClient";
 
 const FRESH_MS = 30_000;
 const THRESHOLDS_MS = 120_000;
@@ -168,16 +168,18 @@ async function refreshSnapshot(
     cvstrategy.config.proposalType !== "0" &&
     (!freshThresholds || cached?.indexedState !== indexedState);
   const proposals: PoolConvictionSnapshot["proposals"] = Object.fromEntries(
-    cvstrategy.proposals.map((proposal) => [
-      proposal.proposalNumber,
-      {
-        threshold:
-          cached?.snapshot.proposals[proposal.proposalNumber]?.threshold,
-        stableThreshold:
-          cached?.snapshot.proposals[proposal.proposalNumber]?.stableThreshold,
-        ...proposal,
-      },
-    ]),
+    cvstrategy.proposals.map((proposal) => {
+      const previous = cached?.snapshot.proposals[proposal.proposalNumber];
+      const sameAmount = previous?.requestedAmount === proposal.requestedAmount;
+      return [
+        proposal.proposalNumber,
+        {
+          ...proposal,
+          threshold: sameAmount ? previous.threshold : undefined,
+          stableThreshold: sameAmount ? previous.stableThreshold : undefined,
+        },
+      ];
+    }),
   );
   let thresholdsAt = cached?.thresholdsAt ?? 0;
   if (shouldReadThresholds) {
@@ -186,7 +188,7 @@ async function refreshSnapshot(
       (p) => p.proposalStatus === "1" || p.proposalStatus === "5",
     );
     const results = await readPoolConvictions(
-      getEnvPublicClient(Number(chainId)),
+      getDisplayReadClient(Number(chainId)),
       pool,
       open.map((p) => ({
         proposalNumber: BigInt(p.proposalNumber),
@@ -201,13 +203,15 @@ async function refreshSnapshot(
       if (!row) return;
       if (result.proposal.status === "success") {
         const fields = result.proposal.result as readonly unknown[];
-        if (typeof fields[8] === "bigint") row.threshold = fields[8].toString();
+        if (typeof fields[8] === "bigint") {
+          row.threshold = fields[8].toString();
+          thresholdsAt = Date.now();
+        }
       }
       if (result.stableThreshold?.status === "success") {
         row.stableThreshold = String(result.stableThreshold.result);
       }
     });
-    thresholdsAt = Date.now();
   }
 
   const snapshot: PoolConvictionSnapshot = {

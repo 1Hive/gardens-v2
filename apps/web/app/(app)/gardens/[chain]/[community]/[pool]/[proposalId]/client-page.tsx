@@ -1314,7 +1314,7 @@ export default function ClientPage({ params }: ClientPageProps) {
                                 hasInsufficientPoolFunds
                               }
                               currentConvictionPct={currentConvictionPct}
-                              thresholdPct={thresholdPct ?? 0}
+                              thresholdPct={thresholdPct}
                               stableThresholdPct={stableThresholdPct}
                               proposalSupportPct={totalSupportPct ?? 0}
                               isSignalingType={isSignalingType}
@@ -1884,7 +1884,7 @@ export default function ClientPage({ params }: ClientPageProps) {
                                     hasInsufficientPoolFunds
                                   }
                                   currentConvictionPct={currentConvictionPct}
-                                  thresholdPct={thresholdPct ?? 0}
+                                  thresholdPct={thresholdPct}
                                   stableThresholdPct={stableThresholdPct}
                                   proposalSupportPct={totalSupportPct ?? 0}
                                   isSignalingType={isSignalingType}

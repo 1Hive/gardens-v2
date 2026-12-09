@@ -786,7 +786,7 @@ export const ProposalCard = forwardRef<ProposalHandle, ProposalCardProps>(
                         <ConvictionBarChart
                           compact
                           currentConvictionPct={currentConvictionPct}
-                          thresholdPct={thresholdPct ?? 0}
+                          thresholdPct={thresholdPct}
                           stableThresholdPct={stableThresholdPct}
                           proposalSupportPct={totalSupportPct ?? 0}
                           isSignalingType={isSignalingType}
