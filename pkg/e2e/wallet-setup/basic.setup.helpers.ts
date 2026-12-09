@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { MetaMask } from "@synthetixio/synpress/playwright";
 import { getConfig } from "../tests/utils/config";
 
@@ -106,136 +107,34 @@ async function dismissTransientPopovers(walletPage: any) {
   }
 }
 
-async function importWalletLegacyOnboarding(
-  walletPage: any,
+async function importWallet(
+  walletPage: Page,
   seedPhrase: string,
   password: string
 ) {
-  await clickFirstVisible(
-    walletPage,
-    ['[data-testid="onboarding-terms-checkbox"]'],
-    2000
-  );
-  await clickFirstVisible(
-    walletPage,
-    ['[data-testid="onboarding-import-wallet"]'],
-    3000
-  );
-  await clickFirstVisible(
-    walletPage,
-    ['[data-testid="metametrics-no-thanks"]'],
-    2000
-  );
-
-  const words = seedPhrase.trim().split(/\s+/);
-  const wordsDropdown = walletPage
-    .locator(".import-srp__number-of-words-dropdown > .dropdown__select")
-    .first();
-  if (await wordsDropdown.isVisible().catch(() => false)) {
-    await wordsDropdown.selectOption(String(words.length)).catch(() => {});
-  }
-
-  for (const [index, word] of words.entries()) {
-    const filled = await fillFirstVisibleInput(
-      walletPage,
-      [
-        `[data-testid="import-srp__srp-word-${index}"]`,
-        `input[placeholder="${index + 1}."]`
-      ],
-      word
-    );
-
-    if (!filled) {
-      throw new Error(`Could not fill seed phrase word #${index + 1}`);
-    }
-  }
-
-  const confirmSeedClicked = await clickFirstVisible(
-    walletPage,
-    ['[data-testid="import-srp-confirm"]'],
-    3000
-  );
-  if (!confirmSeedClicked) {
-    throw new Error("Could not confirm seed phrase in legacy onboarding");
-  }
-
-  const passwordFilled = await fillFirstVisibleInput(
-    walletPage,
-    ['[data-testid="create-password-new"]'],
-    password
-  );
-  const confirmPasswordFilled = await fillFirstVisibleInput(
-    walletPage,
-    ['[data-testid="create-password-confirm"]'],
-    password
-  );
-  if (!passwordFilled || !confirmPasswordFilled) {
-    throw new Error("Could not fill password fields in legacy onboarding");
-  }
-
-  await clickFirstVisible(
-    walletPage,
-    ['[data-testid="create-password-terms"]'],
-    2000
-  );
-  const importClicked = await clickFirstVisible(
-    walletPage,
-    ['[data-testid="create-password-import"]'],
-    3000
-  );
-  if (!importClicked) {
-    throw new Error("Could not submit password form in legacy onboarding");
-  }
-
-  const gotItClicked = await waitAndClickFirstVisible(
-    walletPage,
-    [
-      '[data-testid="onboarding-complete-done"]',
-      'button:has-text("Got it!")',
-      'button:has-text("Got it")'
-    ],
-    20000
-  );
-  if (!gotItClicked) {
-    throw new Error("Could not confirm wallet creation success screen");
-  }
-
-  await walletPage.waitForLoadState("domcontentloaded").catch(() => {});
-  await sleep(500);
-
-  const nextClicked = await waitAndClickFirstVisible(
-    walletPage,
-    ['[data-testid="pin-extension-next"]', 'button:has-text("Next")'],
-    15000
-  );
-  if (!nextClicked) {
-    throw new Error("Could not click pin-extension Next after wallet import");
-  }
-
-  const doneClicked = await waitAndClickFirstVisible(
-    walletPage,
-    ['[data-testid="pin-extension-done"]', 'button:has-text("Done")'],
-    15000
-  );
-  if (!doneClicked) {
-    throw new Error("Could not click pin-extension Done after wallet import");
-  }
-}
-
-async function importWalletWithCompatibility(
-  walletPage: any,
-  metamask: any,
-  seedPhrase: string,
-  password: string
-) {
+  let stage = "opening recovery-phrase import";
   try {
-    await metamask.importWallet(seedPhrase);
-  } catch (error) {
-    console.warn(
-      "[wallet-setup] Synpress import failed, trying the legacy onboarding flow.",
-      error
-    );
-    await importWalletLegacyOnboarding(walletPage, seedPhrase, password);
+    await walletPage.getByTestId("onboarding-import-wallet").click();
+    await walletPage.getByTestId("onboarding-import-with-srp-button").click();
+
+    stage = "entering the recovery phrase";
+    const normalizedPhrase = seedPhrase.trim().split(/\s+/).join(" ");
+    await walletPage.getByTestId("srp-input-import__srp-note").focus();
+    await walletPage.keyboard.type(normalizedPhrase, { delay: 10 });
+    stage = "confirming the recovery phrase";
+    await walletPage.getByTestId("import-srp-confirm").click();
+
+    stage = "setting the wallet password";
+    await walletPage.getByTestId("create-password-new-input").fill(password);
+    await walletPage.getByTestId("create-password-confirm-input").fill(password);
+    await walletPage.getByTestId("create-password-terms").click();
+    await walletPage.getByTestId("create-password-submit").click();
+
+    stage = "completing onboarding preferences";
+    await walletPage.locator("#metametrics-opt-in").click();
+    await walletPage.getByTestId("metametrics-i-agree").click();
+  } catch {
+    throw new Error(`MetaMask onboarding failed while ${stage}`);
   }
 }
 
@@ -379,17 +278,11 @@ export async function runBasicWalletSetup(
     throw new Error("E2E_WALLET_SEED_PHRASE environment variable is not set");
   }
 
-  walletPage.setDefaultTimeout(15000);
-  const metamask = new MetaMask(context, walletPage, password);
+  walletPage.setDefaultTimeout(45000);
+  await importWallet(walletPage, SEED_PHRASE, password);
 
-  await withRetry("importWallet", async () => {
-    await importWalletWithCompatibility(
-      walletPage,
-      metamask,
-      SEED_PHRASE,
-      password
-    );
-  });
+  walletPage.setDefaultTimeout(8000);
+  const metamask = new MetaMask(context, walletPage, password);
 
   // Newer MetaMask onboarding can stop on "Your wallet is ready!" and block
   // network actions until the user confirms by opening the wallet home.
