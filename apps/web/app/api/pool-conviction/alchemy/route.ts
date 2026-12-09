@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     new URL(request.url).searchParams.get("chain"),
   ) as ChainId;
   const secret = process.env[`ALCHEMY_CONVICTION_WEBHOOK_SECRET_${chainId}`];
-  if (!getConfigByChain(chainId) || !secret)
+  if (!Number.isSafeInteger(chainId) || !getConfigByChain(chainId) || !secret)
     return new Response(null, { status: 404 });
 
   const header = request.headers.get("x-alchemy-signature");

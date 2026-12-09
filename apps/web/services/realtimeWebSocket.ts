@@ -1,14 +1,9 @@
-import { parseChangeEvent, STREAM_ID } from "./realtimeProtocol";
+import {
+  parseChangeEvent,
+  REALTIME_TOPICS,
+  STREAM_ID,
+} from "./realtimeProtocol";
 import type { ChangeEventPayload } from "@/contexts/pubsub.context";
-
-const topics = [
-  "community",
-  "garden",
-  "pool",
-  "proposal",
-  "member",
-  "stream",
-] as const;
 
 export function openRealtimeWebSocket(
   onEvent: (event: ChangeEventPayload) => void,
@@ -35,7 +30,7 @@ export function openRealtimeWebSocket(
           onConnected(true);
         }
         if (frame.reset === true) {
-          for (const topic of topics) onEvent({ topic, silent: true });
+          for (const topic of REALTIME_TOPICS) onEvent({ topic, silent: true });
         }
         const event = parseChangeEvent(frame.payload);
         if (event) onEvent(event);

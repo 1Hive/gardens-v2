@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import type { PoolConvictionSnapshot } from "./poolConvictionSnapshot";
-import type { ChangeEventPayload } from "@/contexts/pubsub.context";
 import { projectConviction } from "../utils/projectConviction";
+import type { ChangeEventPayload } from "@/contexts/pubsub.context";
 
 const RECONCILE_MS = 30_000;
 const MAX_PROJECT_SECONDS = 120;
@@ -86,7 +86,7 @@ function createPoolWatcher(chainId: number, pool: Address) {
     }
   }
 
-  async function refresh(retry = false) {
+  async function refresh(isRetry = false) {
     if (
       request != null ||
       document.visibilityState !== "visible" ||
@@ -103,7 +103,7 @@ function createPoolWatcher(chainId: number, pool: Address) {
         signal: controller.signal,
       });
       if (!response.ok) {
-        if (response.status === 503 && !retry) delay = 5000;
+        if (response.status === 503 && !isRetry) delay = 5000;
         return;
       }
       const next = (await response.json()) as PoolConvictionSnapshot;
@@ -118,7 +118,7 @@ function createPoolWatcher(chainId: number, pool: Address) {
         render();
       }
     } catch {
-      if (!controller.signal.aborted && !retry) delay = 5000;
+      if (!controller.signal.aborted && !isRetry) delay = 5000;
     } finally {
       if (request === controller) {
         request = undefined;

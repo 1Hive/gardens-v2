@@ -15,6 +15,8 @@ import { ChainId } from "@/types";
 
 const FRESH_MS = 30_000;
 const THRESHOLDS_MS = 120_000;
+// The ninth result of CVStrategy.getProposal is the current threshold.
+const PROPOSAL_THRESHOLD_INDEX = 8;
 
 const POOL_QUERY = `
   query PoolConvictionSnapshot($pool: ID!) {
@@ -48,6 +50,60 @@ type Cached = {
   thresholdsAt: number;
   indexedState: string;
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value != null && !Array.isArray(value);
+
+const isUint = (value: unknown) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isUintString = (value: unknown) =>
+  typeof value === "string" && /^\d+$/u.test(value);
+
+function parseCachedSnapshot(raw?: string | null): Cached | undefined {
+  if (!raw) return undefined;
+  let cached: unknown;
+  try {
+    cached = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(cached) || !isRecord(cached.snapshot)) return undefined;
+  const { snapshot } = cached;
+  if (
+    !isUint(cached.thresholdsAt) ||
+    typeof cached.indexedState !== "string" ||
+    ![snapshot.blockNumber, snapshot.blockTimestamp, snapshot.readAt].every(
+      isUint,
+    ) ||
+    typeof snapshot.blockTime !== "number" ||
+    !Number.isFinite(snapshot.blockTime) ||
+    snapshot.blockTime <= 0 ||
+    typeof snapshot.isEnabled !== "boolean" ||
+    ![snapshot.decay, snapshot.totalPoints].every(isUintString) ||
+    !isRecord(snapshot.proposals)
+  )
+    return undefined;
+
+  for (const [id, row] of Object.entries(snapshot.proposals)) {
+    if (
+      !isUintString(id) ||
+      !isRecord(row) ||
+      row.proposalNumber !== id ||
+      ![
+        row.blockLast,
+        row.convictionLast,
+        row.stakedAmount,
+        row.requestedAmount,
+        row.proposalStatus,
+      ].every(isUintString) ||
+      (row.threshold !== undefined && !isUintString(row.threshold)) ||
+      (row.stableThreshold !== undefined && !isUintString(row.stableThreshold))
+    )
+      return undefined;
+  }
+  return cached as Cached;
+}
 
 const inFlight = new Map<string, Promise<PoolConvictionSnapshot | null>>();
 
@@ -86,7 +142,7 @@ async function readSnapshot(chainId: ChainId, pool: Address, key: string) {
   const redis = gardensRedis();
   const [raw, dirty] =
     (await redis?.mget(key, `${key}:dirty`).catch(() => null)) ?? [];
-  const cached = raw ? (JSON.parse(raw) as Cached) : undefined;
+  const cached = parseCachedSnapshot(raw);
   if (
     cached &&
     Date.now() - cached.snapshot.readAt < FRESH_MS &&
@@ -140,21 +196,32 @@ async function refreshSnapshot(
   cached?: Cached,
   lease?: { lock: string; owner: string },
 ) {
-  const indexed = await queryByChain<GraphData>(
-    config,
-    POOL_QUERY,
-    { pool: pool.toLowerCase() },
-    { fetchOptions: { signal: AbortSignal.timeout(6_000) } },
-  ).catch(() => undefined);
-  if (
-    indexed?.data == null ||
-    indexed.error != null ||
-    indexed.data._meta.hasIndexingErrors
-  ) {
+  const readIndex = async (skipPublished: boolean) => {
+    const result = await queryByChain<GraphData>(
+      config,
+      POOL_QUERY,
+      { pool: pool.toLowerCase() },
+      {
+        fetchOptions: {
+          signal: AbortSignal.timeout(
+            config.publishedSubgraphUrl ? 3_000 : 6_000,
+          ),
+        },
+      },
+      skipPublished,
+    ).catch(() => undefined);
+    if (result?.error != null || result?.data?._meta?.hasIndexingErrors !== false)
+      return undefined;
+    return result?.data;
+  };
+  const indexed =
+    (await readIndex(false)) ??
+    (config.publishedSubgraphUrl ? await readIndex(true) : undefined);
+  if (!indexed) {
     if (cached) return cached.snapshot;
     throw new Error("Pool snapshot is unavailable from the subgraph");
   }
-  const { cvstrategy, _meta: metadata } = indexed.data;
+  const { cvstrategy, _meta: metadata } = indexed;
   if (!cvstrategy) return null;
   if (cached && metadata.block.number < cached.snapshot.blockNumber)
     return cached.snapshot;
@@ -203,8 +270,9 @@ async function refreshSnapshot(
       if (!row) return;
       if (result.proposal.status === "success") {
         const fields = result.proposal.result as readonly unknown[];
-        if (typeof fields[8] === "bigint") {
-          row.threshold = fields[8].toString();
+        const threshold = fields[PROPOSAL_THRESHOLD_INDEX];
+        if (typeof threshold === "bigint") {
+          row.threshold = threshold.toString();
           thresholdsAt = Date.now();
         }
       }

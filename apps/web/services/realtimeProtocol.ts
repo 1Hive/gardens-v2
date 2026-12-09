@@ -1,16 +1,21 @@
-import type { ChangeEventPayload } from "@/contexts/pubsub.context";
+import type {
+  ChangeEventPayload,
+  ChangeEventTopic,
+} from "@/contexts/pubsub.context";
 
 export const STREAM_ID = /^\d{1,20}-\d{1,20}$/;
 export const MAX_EVENT_BYTES = 4096;
 
-const topics = new Set([
+export const REALTIME_TOPICS = [
   "community",
   "garden",
   "pool",
   "proposal",
   "member",
   "stream",
-]);
+] as const satisfies readonly ChangeEventTopic[];
+
+const topics = new Set<string>(REALTIME_TOPICS);
 
 export function parseChangeEvent(
   value: unknown,

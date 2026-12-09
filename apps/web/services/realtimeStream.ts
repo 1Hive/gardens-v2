@@ -124,7 +124,9 @@ export async function connectRealtimeSocket(socket: Socket, after?: string) {
   const latest = redis.xrevrange(key, "+", "-", "COUNT", 1);
   if (!reader) {
     reader = redis.duplicate({ commandTimeout: BLOCK_MS + 5_000 });
-    reader.on("error", () => {});
+    reader.on("error", (error: Error) =>
+      console.warn("[Gardens Redis] Stream reader connection error", error.name),
+    );
     void readLiveEvents(reader, latest);
   }
 

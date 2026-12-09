@@ -13,7 +13,9 @@ export function gardensRedis() {
       maxRetriesPerRequest: 1,
       retryStrategy: () => null,
     });
-    client.on("error", () => {});
+    client.on("error", (error: Error) =>
+      console.warn("[Gardens Redis] Command connection error", error.name),
+    );
   }
   if (client.status === "end") void client.connect().catch(() => {});
   return client;

@@ -208,7 +208,7 @@ export default function ClientPage({
   const strategyAddress = poolSlug.toLowerCase();
   const { address: wallet } = useAccount();
   const {
-      publishAfterIndexed,
+    publishAfterIndexed,
     pendingIndexedPublishes,
   } = usePubSubContext();
   const memberOptimisticProjector = useMemo(
