@@ -32,6 +32,7 @@ type Props = {
   tooltipClassName?: string;
   validateSafe?: boolean;
   validateERC20?: boolean;
+  lookupEnabled?: boolean;
   registerOptions?: RegisterOptions;
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
   suffix?: React.ReactNode;
@@ -54,6 +55,7 @@ export const FormAddressInput = ({
   tooltipClassName,
   validateSafe = false,
   validateERC20 = false,
+  lookupEnabled = true,
   onChange,
   registerOptions,
   // trigger,
@@ -88,7 +90,7 @@ export const FormAddressInput = ({
   const [isValidatingSafe, setIsValidatingSafe] = useState<boolean>(false);
   const [isValidatingERC20, setIsValidatingERC20] = useState<boolean>(false);
   const bypassSafeCheck = useFlag("bypassSafeCheck");
-  const poolHref = usePoolLink(inputValue);
+  const poolHref = usePoolLink(lookupEnabled ? inputValue : undefined);
 
   useEffect(() => {
     setInputValue(value ?? "");
@@ -97,21 +99,21 @@ export const FormAddressInput = ({
   // ENS Resolution
   const { data: ensAddress, isError: ensError } = useEnsAddress({
     name: debouncedValue,
-    enabled: isENS(debouncedValue),
+    enabled: lookupEnabled && isENS(debouncedValue),
     chainId: 1,
     cacheTime: 30_000,
   });
 
   const { data: ensName } = useEnsName({
     address: debouncedValue as Address,
-    enabled: isAddress(debouncedValue ?? ""),
+    enabled: lookupEnabled && isAddress(debouncedValue ?? ""),
     chainId: 1,
     cacheTime: 30_000,
   });
 
   const { data: avatarUrl } = useEnsAvatar({
     name: ensName,
-    enabled: Boolean(ensName),
+    enabled: lookupEnabled && Boolean(ensName),
     chainId: 1,
     cacheTime: 30_000,
   });
@@ -120,7 +122,12 @@ export const FormAddressInput = ({
     // Only apply a result while the input still contains the name that was
     // resolved. This also prevents callback changes from reapplying it on
     // every render after the address has been written to the form.
-    if (ensAddress && isENS(debouncedValue) && inputValue === debouncedValue) {
+    if (
+      lookupEnabled &&
+      ensAddress &&
+      isENS(debouncedValue) &&
+      inputValue === debouncedValue
+    ) {
       setInputValue(ensAddress);
       (onChange ?? registerOptions?.onChange)?.({
         target: { name: registerKey, value: ensAddress },
@@ -131,6 +138,7 @@ export const FormAddressInput = ({
     debouncedValue,
     ensAddress,
     inputValue,
+    lookupEnabled,
     onChange,
     registerKey,
     registerOptions,

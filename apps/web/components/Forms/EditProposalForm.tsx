@@ -38,6 +38,7 @@ type FormInputs = {
 };
 
 type EditProposalFormProps = {
+  isOpen: boolean;
   strategy: NonNullable<getProposalDataQuery["cvproposal"]>["strategy"];
   spendingLimit: number | string | undefined;
   spendingLimitPct: number;
@@ -66,6 +67,7 @@ type FormRowTypes = {
 };
 
 export const EditProposalForm = ({
+  isOpen,
   strategy,
   spendingLimitPct,
   spendingLimit,
@@ -291,6 +293,7 @@ export const EditProposalForm = ({
       : 0n,
     ],
     enabled:
+      isOpen &&
       requestedAmount !== undefined &&
       PoolTypes[strategy?.config?.proposalType] === "funding",
   });
@@ -472,6 +475,7 @@ export const EditProposalForm = ({
                   )}
                   <FormAddressInput
                     label="Beneficiary address"
+                    lookupEnabled={isOpen}
                     register={register}
                     registerKey="beneficiary"
                     value={

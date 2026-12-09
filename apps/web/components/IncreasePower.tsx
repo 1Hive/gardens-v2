@@ -80,35 +80,17 @@ export const IncreasePower = ({
   const [hasInteracted, setHasInteracted] = useState(false);
   const roundedStakedAmount = roundToSignificant(+stakedAmount, 4);
 
-  const { data: accountTokenBalance, refetch: refetchAccountTokenBalance } =
-    useBalance({
-      address: accountAddress,
-      token: registerToken as Address,
-      chainId: urlChainId,
-      watch: false,
-      enabled: !!accountAddress && !!registerToken,
-    });
-  const lastBalanceRefreshAt = useRef(Date.now());
-
-  useEffect(() => {
-    if (!accountAddress || !registerToken) return;
-    lastBalanceRefreshAt.current = Date.now();
-    const refreshIfStale = () => {
-      if (
-        document.visibilityState === "visible" &&
-        Date.now() - lastBalanceRefreshAt.current >= 60_000
-      ) {
-        lastBalanceRefreshAt.current = Date.now();
-        void refetchAccountTokenBalance();
-      }
-    };
-    const interval = window.setInterval(refreshIfStale, 60_000);
-    document.addEventListener("visibilitychange", refreshIfStale);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refreshIfStale);
-    };
-  }, [accountAddress, refetchAccountTokenBalance, registerToken]);
+  const {
+    data: accountTokenBalance,
+    isFetching: isCheckingBalance,
+    isError: balanceCheckFailed,
+    refetch: refetchAccountTokenBalance,
+  } = useBalance({
+    address: accountAddress,
+    token: registerToken as Address,
+    chainId: urlChainId,
+    enabled: false,
+  });
 
   const initialStakedAmountBn = BigInt(
     memberData?.member?.memberCommunity?.[0]?.stakedTokens ?? 0,
@@ -120,9 +102,7 @@ export const IncreasePower = ({
     : 0;
 
   const accountTokenBalancePlusStakeAmount =
-    accountTokenBalance &&
-    initialStakedAmount &&
-    +accountTokenBalance.formatted + initialStakedAmount;
+    accountTokenBalance && +accountTokenBalance.formatted + initialStakedAmount;
 
   const stakedAmountBn = BigInt(
     Math.round(+stakedAmount * 10 ** tokenDecimals),
@@ -158,7 +138,6 @@ export const IncreasePower = ({
     receipt: TransactionReceipt,
     context?: Record<string, string>,
   ) => {
-    lastBalanceRefreshAt.current = Date.now();
     void refetchAccountTokenBalance();
     publishAfterIndexed(
       receipt,
@@ -209,7 +188,6 @@ export const IncreasePower = ({
       args: [stakeDifferenceBn * -1n],
       fallbackErrorMessage: "Error decreasing power, please report a bug.",
       onConfirmations: (receipt) => {
-        lastBalanceRefreshAt.current = Date.now();
         void refetchAccountTokenBalance();
         publishAfterIndexed(
           receipt,
@@ -268,7 +246,10 @@ export const IncreasePower = ({
       }),
     );
     setAmountPerc(
-      (accountTokenBalance?.value == 0n ?
+      ((
+        accountTokenBalancePlusStakeAmount === 0 ||
+        accountTokenBalance?.value == 0n
+      ) ?
         100
       : (initialStakedAmount / accountTokenBalancePlusStakeAmount) * 100
       ).toString(),
@@ -401,7 +382,24 @@ export const IncreasePower = ({
 
         {/* Input */}
 
-        {isMember && (
+        {isMember && accountTokenBalance == null && (
+          <div className="w-full space-y-2">
+            <Button
+              onClick={() => void refetchAccountTokenBalance()}
+              isLoading={isCheckingBalance}
+              disabled={!accountAddress || !registerToken || isCheckingBalance}
+              className="!w-full"
+            >
+              {balanceCheckFailed ? "Retry balance check" : "Manage stake"}
+            </Button>
+            {balanceCheckFailed && (
+              <p role="alert" className="text-sm text-danger-content">
+                Your wallet balance could not be loaded.
+              </p>
+            )}
+          </div>
+        )}
+        {isMember && accountTokenBalance != null && (
           <>
             {/* Available to stake*/}
             <div className="flex-1 flex items-baseline justify-between">
@@ -510,8 +508,7 @@ export const IncreasePower = ({
                 }
                 className="!w-full"
                 isLoading={
-                  increasePowerStatus === "loading" ||
-                  decreasePowerLoading
+                  increasePowerStatus === "loading" || decreasePowerLoading
                 }
                 testId="btn-stake"
               >
