@@ -273,11 +273,10 @@ const getWalletConnectApprovedChainIds = (provider: any) => {
 };
 
 const createCustomConfig = (
-  preferredChain: Chain | undefined,
-  preferredSimulatedChain: Chain | undefined,
+  getRouteChain: () => Chain | undefined,
   simulatedWallet?: Address,
 ) => {
-  const chains = getConfiguredChains(preferredChain) as [Chain, ...Chain[]];
+  const chains = getConfiguredChains(getRouteChain()) as [Chain, ...Chain[]];
   const walletConnectProjectId =
     process.env.NEXT_PUBLIC_WALLET_CONNECT_ID ?? "";
   const defaultConnectors = getDefaultConnectors({
@@ -293,8 +292,12 @@ const createCustomConfig = (
           metadata: APP_METADATA,
         })(connectorConfig);
         const connectNormally = connector.connect.bind(connector);
-        (connector as any).connect = async (params: any = {}) => {
-          const targetChainId = params.chainId ?? preferredChain?.id;
+        connector.connect = async (params = {}) => {
+          if (params.isReconnecting) {
+            return connectNormally(params);
+          }
+
+          const targetChainId = params.chainId ?? getRouteChain()?.id;
           if (targetChainId != null) {
             const provider = (await connector.getProvider()) as any;
             if (
@@ -394,6 +397,7 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
   const [queryClient] = useState(() => new QueryClient());
   const [mounted, setMounted] = useState(false);
   const chain = useChainFromPath() as Chain | undefined;
+  const routeChainRef = useRef(chain);
   const queryParams = useCollectQueryParams();
 
   const simulatedWallet = useMemo(() => {
@@ -422,12 +426,20 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
   const [activeSimulatedWallet, setActiveSimulatedWallet] =
     useState<Address | null>(null);
 
+  // New connections use the current route without replacing the live wallet store.
+  useEffect(() => {
+    routeChainRef.current = chain;
+  }, [chain]);
+
   useEffect(() => {
     resetStaleWalletStorageForConnectKitMigration();
 
-    const configuredChains = getConfiguredChains(chain);
+    const initialRouteChain = preferredSimulatedChain ?? routeChainRef.current;
     console.info("[walletconnect-debug] creating wagmi config", {
-      routeChain: chain ? { id: chain.id, name: chain.name } : undefined,
+      routeChain:
+        initialRouteChain ?
+          { id: initialRouteChain.id, name: initialRouteChain.name }
+        : undefined,
       preferredSimulatedChain:
         preferredSimulatedChain ?
           {
@@ -435,18 +447,17 @@ const ProvidersWithQueryParams = ({ children }: Props) => {
             name: preferredSimulatedChain.name,
           }
         : undefined,
-      configuredChains: configuredChains.map((configuredChain) => ({
-        id: configuredChain.id,
-        name: configuredChain.name,
-      })),
+      configuredChains: getConfiguredChains(initialRouteChain).map(
+        ({ id, name }) => ({ id, name }),
+      ),
     });
 
     const { config, simulatedConnector: newSimulatedConnector } =
-      createCustomConfig(chain, preferredSimulatedChain, simulatedWallet);
+      createCustomConfig(() => routeChainRef.current, simulatedWallet);
     setWagmiConfig(config);
     setSimulatedConnector(newSimulatedConnector ?? null);
     setMounted(true);
-  }, [chain, simulatedWallet, preferredSimulatedChain]);
+  }, [simulatedWallet, preferredSimulatedChain]);
 
   useEffect(() => {
     if (!wagmiConfig) {
