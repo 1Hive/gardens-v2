@@ -282,7 +282,7 @@ const createCustomConfig = (
   const defaultConnectors = getDefaultConnectors({
     app: APP_METADATA,
   });
-  const requiredChainWalletConnect =
+  const routeWalletConnect =
     walletConnectProjectId ?
       (connectorConfig: Parameters<ReturnType<typeof walletConnect>>[0]) => {
         const connector = walletConnect({
@@ -299,33 +299,16 @@ const createCustomConfig = (
 
           const targetChainId = params.chainId ?? getRouteChain()?.id;
           if (targetChainId != null) {
-            const provider = (await connector.getProvider()) as any;
+            const provider = await connector.getProvider();
             if (
               provider?.session &&
               !getWalletConnectApprovedChainIds(provider).has(targetChainId)
             ) {
               await provider.disconnect();
             }
-            if (!provider?.session) {
-              const optionalChains = chains
-                .filter((chain) => chain.id !== targetChainId)
-                .map((chain) => chain.id);
-              const displayUri = (uri: string) =>
-                connectorConfig.emitter.emit("message", {
-                  type: "display_uri",
-                  data: uri,
-                });
-              provider.on?.("display_uri", displayUri);
-              try {
-                await provider.connect({
-                  chains: [targetChainId],
-                  optionalChains,
-                });
-              } finally {
-                provider.off?.("display_uri", displayUri);
-              }
-            }
           }
+          // Wagmi puts the target first in optionalChains and forwards the pairing URI.
+          // The provider can drop a chain passed only as required at connect time.
           return connectNormally({ ...params, chainId: targetChainId });
         };
         return connector;
@@ -333,7 +316,7 @@ const createCustomConfig = (
     : undefined;
   const connectors = [
     ...defaultConnectors,
-    ...(requiredChainWalletConnect ? [requiredChainWalletConnect] : []),
+    ...(routeWalletConnect ? [routeWalletConnect] : []),
   ];
   const simulatedConnector =
     simulatedWallet ?
